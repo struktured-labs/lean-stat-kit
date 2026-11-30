@@ -1,0 +1,10 @@
+# cmd: ./btc-build.sh ChainProb/BtcMining (2026-11-30T08:53:28-05:00)
+Lean (version 4.35.0, x86_64-unknown-linux-gnu, commit eb6cafb7290e8bd5f2937522d8d804f58f02bafc, Release)
+mathlib rev: 56a005855ea17e0b0958f73ec801ae140b0a1679
+'BtcMining.hashesUntilBlock_geometric' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BtcMining.failuresBeforeBlock_law' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BtcMining.expected_hashes_eq_inv_p' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BtcMining.prob_no_block' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BtcMining.prob_no_block_le_exp' depends on axioms: [propext, Classical.choice, Quot.sound]
+'BtcMining.prob_no_block_tendsto_zero' depends on axioms: [propext, Classical.choice, Quot.sound]
+captured_exit=0
