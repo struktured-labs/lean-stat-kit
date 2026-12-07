@@ -241,6 +241,12 @@ theorem twoSample_example_mid :
     StatKit.Permutation.permPValue (twoSampleStat (id : ℚ → ℚ) 2 3) ![5, 2, 4, 1, 3] = 2 / 5 := by
   decide +kernel
 
+/-- 3 vs 3: sample 1 = (6, 5, 3), sample 2 = (4, 1, 2); all `6! = 720` permutations enumerated by
+kernel `decide`.  Only 2 of the 20 splits ({6,5,4}, {6,5,3}) have sample-1 sum ≥ 14: `p = 1/10`. -/
+theorem twoSample_example_33 :
+    StatKit.Permutation.permPValue (twoSampleStat (id : ℚ → ℚ) 3 3) ![6, 5, 3, 4, 1, 2] = 1 / 10 := by
+  decide +kernel
+
 end TwoSample
 
 /-! ## 5. Monte-Carlo permutation p-value with the +1 correction -/

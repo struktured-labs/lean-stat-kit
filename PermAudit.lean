@@ -14,5 +14,6 @@ open StatKit.PermValidity
 #print axioms twoSample_valid
 #print axioms twoSample_example_top
 #print axioms twoSample_example_mid
+#print axioms twoSample_example_33
 #print axioms mcPValue_eq
 #print axioms mc_pvalue_valid
