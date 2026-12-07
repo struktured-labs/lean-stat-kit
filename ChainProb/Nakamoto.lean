@@ -1,4 +1,7 @@
-/-
+import ChainProb.BtcMining
+import Mathlib.Analysis.SpecialFunctions.Exponential
+
+/-!
 Nakamoto whitepaper §11 ("Calculations"): attacker catch-up and double-spend probability.
 
 Model (stated, not derived), on top of `BtcMining`:
@@ -7,12 +10,17 @@ Model (stated, not derived), on top of `BtcMining`:
   next block (prob `p`), `false` = the attacker does (prob `q = 1 - p`).
 * The attacker starts `z` blocks behind; each honest block raises the deficit by 1, each attacker
   block lowers it by 1 (biased ±1 random walk). "Catch up" = the deficit ever reaches 0.
-* Not claimed: network latency, selfish mining, difficulty changes, wall-clock time, or that the
-  whitepaper's Poisson approximation of the attacker's progress is exact.
--/
-import ChainProb.BtcMining
-import Mathlib.Analysis.SpecialFunctions.Exponential
 
+Not covered:
+* The Poisson count of attacker progress is Nakamoto's own approximation. `nakamotoP` is a
+  definition, not derived from the race model; only its `(q/p)^{z-k}` factor is linked, via
+  `nakamotoP_eq_catchUp`.
+* There is no negative-binomial bound on the event that the attacker mines `z` blocks before
+  the honest chain does.
+* The case `p = 0` is excluded from the attacker-majority theorem
+  (`catchUp_prob_of_attacker_majority`).
+* Network latency, selfish mining, difficulty changes, and wall-clock time.
+-/
 open MeasureTheory ProbabilityTheory Filter Topology unitInterval BtcMining
 open scoped ENNReal NNReal
 
