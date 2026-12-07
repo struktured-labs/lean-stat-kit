@@ -318,6 +318,81 @@ theorem catchUp_exp_form {p : ℝ} (hp : 1 / 2 < p) (hp1 : p < 1) (z : ℕ) :
   rw [show -(↑z * Real.log (p / (1 - p))) = z * Real.log ((1 - p) / p) by rw [hl]; ring,
     Real.exp_nat_mul, Real.exp_log hr]
 
+
+/-! ## Nakamoto's double-spend formula (whitepaper §11) -/
+
+/-- Poisson weight `e^{-λ} λ^k / k!`. -/
+noncomputable def poissonW (lam : ℝ) (k : ℕ) : ℝ := Real.exp (-lam) * lam ^ k / k.factorial
+
+/-- Whitepaper §11: attacker share `q`, `z` confirmations, `λ = z·q/p`,
+`P(z) = 1 - Σ_{k=0}^{z} Poisson(λ;k)·(1 - (q/p)^{z-k})`. -/
+noncomputable def nakamotoP (q : ℝ) (z : ℕ) : ℝ :=
+  1 - ∑ k ∈ Finset.range (z + 1),
+    poissonW (z * (q / (1 - q))) k * (1 - (q / (1 - q)) ^ (z - k))
+
+lemma poissonW_nonneg {lam : ℝ} (h : 0 ≤ lam) (k : ℕ) : 0 ≤ poissonW lam k := by
+  unfold poissonW; positivity
+
+lemma sum_poissonW_le_one {lam : ℝ} (h : 0 ≤ lam) (n : ℕ) :
+    ∑ k ∈ Finset.range n, poissonW lam k ≤ 1 := by
+  have e : ∑ k ∈ Finset.range n, poissonW lam k =
+      Real.exp (-lam) * ∑ k ∈ Finset.range n, lam ^ k / k.factorial := by
+    rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun k _ => by rw [poissonW, mul_div_assoc]
+  rw [e]
+  calc Real.exp (-lam) * ∑ k ∈ Finset.range n, lam ^ k / k.factorial
+      ≤ Real.exp (-lam) * Real.exp lam :=
+        mul_le_mul_of_nonneg_left (Real.sum_le_exp_of_nonneg h n) (Real.exp_pos _).le
+    _ = 1 := by rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
+
+/-- `0 ≤ P(z) ≤ 1` for any attacker share `0 ≤ q ≤ 1/2`. -/
+theorem nakamotoP_mem_unit {q : ℝ} (hq0 : 0 ≤ q) (hq : q ≤ 1 / 2) (z : ℕ) :
+    0 ≤ nakamotoP q z ∧ nakamotoP q z ≤ 1 := by
+  have h1q : 0 < 1 - q := by linarith
+  have hr0 : 0 ≤ q / (1 - q) := div_nonneg hq0 h1q.le
+  have hr1 : q / (1 - q) ≤ 1 := by rw [div_le_one h1q]; linarith
+  have hlam : 0 ≤ (z : ℝ) * (q / (1 - q)) := mul_nonneg (Nat.cast_nonneg z) hr0
+  have ht0 : ∀ k ∈ Finset.range (z + 1),
+      0 ≤ poissonW (z * (q / (1 - q))) k * (1 - (q / (1 - q)) ^ (z - k)) := fun k _ =>
+    mul_nonneg (poissonW_nonneg hlam k) (by linarith [pow_le_one₀ (n := z - k) hr0 hr1])
+  have ht1 : ∀ k ∈ Finset.range (z + 1),
+      poissonW (z * (q / (1 - q))) k * (1 - (q / (1 - q)) ^ (z - k)) ≤
+        poissonW (z * (q / (1 - q))) k := fun k _ =>
+    mul_le_of_le_one_right (poissonW_nonneg hlam k)
+      (by linarith [pow_nonneg (n := z - k) hr0])
+  have hS := (Finset.sum_le_sum ht1).trans (sum_poissonW_le_one hlam (z + 1))
+  have hS0 := Finset.sum_nonneg ht0
+  unfold nakamotoP
+  constructor <;> linarith
+
+/-- The `(q/p)^{z-k}` in Nakamoto's formula is exactly the proven catch-up probability of the
+random-walk model (only the Poisson count of attacker progress is the whitepaper's approximation). -/
+theorem nakamotoP_eq_catchUp (p : I) (hp : 1 / 2 < (p : ℝ)) (z : ℕ) :
+    nakamotoP (1 - p) z = 1 - ∑ k ∈ Finset.range (z + 1),
+      poissonW (z * ((1 - p) / p)) k * (1 - (miningMeasure p).real (catchUp (z - k))) := by
+  unfold nakamotoP
+  simp_rw [catchUp_prob_of_honest_majority p hp, sub_sub_cancel]
+
+/-! ### Whitepaper table sanity checks (interval bounds, no floats) -/
+
+/-- Whitepaper: `q = 0.1, z = 1 → P = 0.2045873`. -/
+theorem nakamotoP_q01_z1 : 0.2045872 < nakamotoP (1 / 10) 1 ∧ nakamotoP (1 / 10) 1 < 0.2045873 := by
+  have hE := Real.exp_bound (x := -(1 / 9)) (by norm_num [abs_div]) (n := 10) (by norm_num)
+  rw [abs_le] at hE
+  norm_num [Finset.sum_range_succ, Nat.factorial] at hE
+  unfold nakamotoP poissonW
+  norm_num [Finset.sum_range_succ, Nat.factorial]
+  constructor <;> linarith [hE.1, hE.2]
+
+/-- Whitepaper: `q = 0.1, z = 5 → P = 0.0009137`. -/
+theorem nakamotoP_q01_z5 :
+    0.00091368 < nakamotoP (1 / 10) 5 ∧ nakamotoP (1 / 10) 5 < 0.00091369 := by
+  have hE := Real.exp_bound (x := -(5 / 9)) (by norm_num [abs_div]) (n := 14) (by norm_num)
+  rw [abs_le] at hE
+  norm_num [Finset.sum_range_succ, Nat.factorial] at hE
+  unfold nakamotoP poissonW
+  norm_num [Finset.sum_range_succ, Nat.factorial]
+  constructor <;> linarith [hE.1, hE.2]
+
 end BtcNakamoto
 
 #print axioms BtcNakamoto.catchUp_prob_of_honest_majority
@@ -327,3 +402,7 @@ end BtcNakamoto
 #print axioms BtcNakamoto.prob_catchWithin_le
 #print axioms BtcNakamoto.catchUp_pow_recurrence
 #print axioms BtcNakamoto.catchUp_exp_form
+#print axioms BtcNakamoto.nakamotoP_mem_unit
+#print axioms BtcNakamoto.nakamotoP_eq_catchUp
+#print axioms BtcNakamoto.nakamotoP_q01_z1
+#print axioms BtcNakamoto.nakamotoP_q01_z5
