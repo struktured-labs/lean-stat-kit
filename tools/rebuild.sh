@@ -2,6 +2,8 @@
 # Fail-closed clean rebuild + audit of lean-stat-kit (headless). Any failing step => nonzero exit.
 #   MATHLIB_ENV=<dir with Mathlib v4.35.0 built (lake exe cache get)>  tools/rebuild.sh
 #   default MATHLIB_ENV = mathlib-env/ (run `lake exe cache get` there once).
+#   MATHLIB_PACKAGES=<dir of built lake packages> overrides $MATHLIB_ENV/.lake/packages
+#     (use the main tree's .lake/packages read-only when this worktree's mathlib-env has no oleans).
 #   LAKE_BUILD=1 additionally runs `lake build` of the package (step 10).
 set -euo pipefail
 K=$(cd "$(dirname "$0")/.." && pwd); cd "$K"
@@ -12,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -47,25 +49,26 @@ echo "scan clean"
 
 echo "== 5. compile (fresh $OUT)"
 rm -rf "$OUT"; mkdir -p "$OUT"
-MP=$(ls -d "$M"/.lake/packages/*/.lake/build/lib/lean | tr "\n" ":")
+PKG=${MATHLIB_PACKAGES:-$M/.lake/packages}
+MP=$(ls -d "$PKG"/*/.lake/build/lib/lean | tr "\n" ":")
 export LEAN_PATH=$OUT:$MP$("$L" --print-libdir)
 for m in "${MODULES[@]}"; do
   mkdir -p "$OUT/$(dirname "$m")"; s=$(date +%s)
-  "$L" -o "$OUT/$m.olean" "$m.lean" || die "compile $m"
+  nice -n 10 "$L" -j1 -o "$OUT/$m.olean" "$m.lean" || die "compile $m"
   echo "  ok $m ($(( $(date +%s) - s ))s)"
 done
 
 echo "== 6. runtime byte check (proved parser on the on-disk canonical file)"
-"$L" --run Examples/Btc/DataCheck.lean data/btc_date_close.csv || die "btc data check"
+nice -n 10 "$L" -j1 --run Examples/Btc/DataCheck.lean data/btc_date_close.csv || die "btc data check"
 
 echo "== 7. axiom audit (every theorem)"
 N=$(python3 tools/gen_audit.py Audit.lean $(printf '%s.lean ' "${MODULES[@]}" | sed 's/^StatKit\.lean //; s/ StatKit\.lean / /; s/ Examples\.lean / /'))
-"$L" Audit.lean > "$TMP/audit.txt" || die "audit compile"
+nice -n 10 "$L" -j1 Audit.lean > "$TMP/audit.txt" || die "audit compile"
 cp "$TMP/audit.txt" logs/axioms.txt
 python3 tools/check_axioms.py "$TMP/audit.txt" "$N" || die "axiom audit"
 
 echo "== 8. sorry probe (negative control: the audit MUST reject it)"
-"$L" tools/probe/SorryProbe.lean > "$TMP/probe.txt" 2>&1 || true
+nice -n 10 "$L" -j1 tools/probe/SorryProbe.lean > "$TMP/probe.txt" 2>&1 || true
 if python3 tools/check_axioms.py "$TMP/probe.txt" 1 >/dev/null; then die "audit accepted sorry"; fi
 grep -q sorryAx "$TMP/probe.txt" || die "probe did not report sorryAx"
 echo "probe correctly rejected (sorryAx)"
@@ -77,7 +80,7 @@ cmp -s "$PL" StatKit/Permutation.lean && die "planted-sorry mutation did not app
 printf '\n#print axioms StatKit.Permutation.permPValue_adj\n' >> "$PL"
 if ! grep -nE '\bsorry\b' "$PL" >/dev/null; then die "planted file lacks sorry"; fi
 echo "  forbidden-construct scan flags the planted file: OK"
-"$L" "$PL" > "$TMP/planted.txt" 2>&1 || true
+nice -n 10 "$L" -j1 "$PL" > "$TMP/planted.txt" 2>&1 || true
 tr '\n' ' ' < "$TMP/planted.txt" | grep -q "permPValue_adj' depends on axioms: \[[^]]*sorryAx" \
   || die "planted sorry did not reach permPValue_adj's axioms"
 if python3 tools/check_axioms.py "$TMP/planted.txt" 1 >/dev/null; then die "audit accepted planted sorry"; fi

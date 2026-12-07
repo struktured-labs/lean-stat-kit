@@ -228,8 +228,8 @@ theorem twoSample_valid {K : Type*} [Field K] [LinearOrder K] [IsStrictOrderedRi
       ∏ i, q (x i) ≤ α :=
   iid_permutation_valid (twoSampleStat f m k) q hq hqsum α hα
 
-/-- Concrete exact example (all `5! = 120` permutations enumerated by kernel `decide`,
-no `native_decide`): sample 1 = (9, 8), sample 2 = (3, 1, 2).  Sample 1 is the top pair, so only
+/-- Concrete exact example (all `5! = 120` permutations enumerated by kernel `decide +kernel`):
+sample 1 = (9, 8), sample 2 = (3, 1, 2).  Sample 1 is the top pair, so only
 that split (12 of 120 permutations) is as extreme: exact p-value `12/120 = 1/10`. -/
 theorem twoSample_example_top :
     StatKit.Permutation.permPValue (twoSampleStat (id : ℚ → ℚ) 2 3) ![9, 8, 3, 1, 2] = 1 / 10 := by
