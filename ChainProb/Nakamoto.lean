@@ -11,6 +11,7 @@ Model (stated, not derived), on top of `BtcMining`:
   whitepaper's Poisson approximation of the attacker's progress is exact.
 -/
 import ChainProb.BtcMining
+import Mathlib.Analysis.SpecialFunctions.Exponential
 
 open MeasureTheory ProbabilityTheory Filter Topology unitInterval BtcMining
 open scoped ENNReal NNReal
@@ -393,6 +394,133 @@ theorem nakamotoP_q01_z5 :
   norm_num [Finset.sum_range_succ, Nat.factorial]
   constructor <;> linarith [hE.1, hE.2]
 
+/-- Interval bounds for `exp (k·x)` from the Taylor remainder bound at `x` (`|x| ≤ 1`). -/
+lemma exp_nat_mul_bounds {x : ℝ} {n : ℕ} (k : ℕ) (hx : |x| ≤ 1) (hn : 0 < n)
+    (h0 : 0 ≤ ∑ m ∈ Finset.range n, x ^ m / m.factorial -
+      |x| ^ n * ((n.succ : ℝ) / (n.factorial * n))) :
+    (∑ m ∈ Finset.range n, x ^ m / m.factorial -
+        |x| ^ n * ((n.succ : ℝ) / (n.factorial * n))) ^ k ≤ Real.exp (k * x) ∧
+      Real.exp (k * x) ≤ (∑ m ∈ Finset.range n, x ^ m / m.factorial +
+        |x| ^ n * ((n.succ : ℝ) / (n.factorial * n))) ^ k := by
+  have hE := Real.exp_bound hx hn
+  rw [abs_le] at hE
+  rw [Real.exp_nat_mul]
+  exact ⟨pow_le_pow_left₀ h0 (by linarith [hE.1]) k,
+    pow_le_pow_left₀ (Real.exp_pos x).le (by linarith [hE.2]) k⟩
+
+/-- Whitepaper: `q = 0.3, z = 5 → P = 0.1773523`. -/
+theorem nakamotoP_q03_z5 :
+    0.1773523 < nakamotoP (3 / 10) 5 ∧ nakamotoP (3 / 10) 5 < 0.1773524 := by
+  have hb := exp_nat_mul_bounds (x := -(5 / 7)) (n := 20) 3 (by norm_num [abs_div]) (by norm_num)
+    (by norm_num [Finset.sum_range_succ, Nat.factorial, abs_div])
+  norm_num [Finset.sum_range_succ, Nat.factorial, abs_div] at hb
+  unfold nakamotoP poissonW
+  norm_num [Finset.sum_range_succ, Nat.factorial]
+  constructor <;> linarith [hb.1, hb.2]
+
+/-! ### Exponential bound and `P(z) → 0` (honest majority) -/
+
+lemma hasSum_exp_real (x : ℝ) : HasSum (fun n => x ^ n / n.factorial) (Real.exp x) := by
+  rw [Real.exp_eq_exp_ℝ]
+  exact NormedSpace.expSeries_div_hasSum_exp x
+
+/-- Exponential tilting of the Poisson tail: for `0 < r ≤ 1`,
+`e^{zr} ≤ Σ_{k≤z} (zr)^k/k! + r^z·e^z`. -/
+lemma exp_le_partial_add {r : ℝ} (hr0 : 0 < r) (hr1 : r ≤ 1) (z : ℕ) :
+    Real.exp (z * r) ≤
+      ∑ k ∈ Finset.range (z + 1), ((z : ℝ) * r) ^ k / k.factorial + r ^ z * Real.exp z := by
+  have hz : (0 : ℝ) ≤ z := Nat.cast_nonneg z
+  refine le_of_tendsto' (hasSum_exp_real ((z : ℝ) * r)).tendsto_sum_nat fun N => ?_
+  have hterm : ∀ k ∈ Finset.range N, ((z : ℝ) * r) ^ k / k.factorial ≤
+      (if k < z + 1 then ((z : ℝ) * r) ^ k / k.factorial else 0) +
+        r ^ z * ((z : ℝ) ^ k / k.factorial) := by
+    intro k _
+    split_ifs with hk
+    · have : 0 ≤ r ^ z * ((z : ℝ) ^ k / k.factorial) := by positivity
+      linarith
+    · have hrk : r ^ k ≤ r ^ z := pow_le_pow_of_le_one hr0.le hr1 (by omega)
+      rw [zero_add, mul_pow]
+      calc (z : ℝ) ^ k * r ^ k / k.factorial ≤ (z : ℝ) ^ k * r ^ z / k.factorial := by gcongr
+        _ = r ^ z * ((z : ℝ) ^ k / k.factorial) := by ring
+  have h1 : ∑ k ∈ Finset.range N,
+      (if k < z + 1 then ((z : ℝ) * r) ^ k / k.factorial else 0) ≤
+        ∑ k ∈ Finset.range (z + 1), ((z : ℝ) * r) ^ k / k.factorial := by
+    rw [Finset.sum_ite, Finset.sum_const_zero, add_zero]
+    apply Finset.sum_le_sum_of_subset_of_nonneg
+    · intro k hk; simp only [Finset.mem_filter, Finset.mem_range] at hk ⊢; exact hk.2
+    · intro k _ _; positivity
+  calc ∑ k ∈ Finset.range N, ((z : ℝ) * r) ^ k / k.factorial
+      ≤ ∑ k ∈ Finset.range N, ((if k < z + 1 then ((z : ℝ) * r) ^ k / k.factorial else 0) +
+          r ^ z * ((z : ℝ) ^ k / k.factorial)) := Finset.sum_le_sum hterm
+    _ = ∑ k ∈ Finset.range N, (if k < z + 1 then ((z : ℝ) * r) ^ k / k.factorial else 0) +
+          r ^ z * ∑ k ∈ Finset.range N, (z : ℝ) ^ k / k.factorial := by
+        rw [Finset.sum_add_distrib, Finset.mul_sum]
+    _ ≤ _ := add_le_add h1
+        (mul_le_mul_of_nonneg_left (Real.sum_le_exp_of_nonneg hz N) (by positivity))
+
+lemma exp_tilt_eq {r : ℝ} (z : ℕ) :
+    Real.exp (-(z * r)) * (r ^ z * Real.exp z) = (r * Real.exp (1 - r)) ^ z := by
+  rw [mul_pow, ← Real.exp_nat_mul, mul_left_comm, ← Real.exp_add]
+  congr 2; ring
+
+/-- **Clean exponential confirmation bound** (beyond the whitepaper):
+for `0 < q < 1/2`, `r = q/p`: `P(z) ≤ 2·(r·e^{1-r})^z`, and `r·e^{1-r} < 1`. -/
+theorem nakamotoP_le_exp {q : ℝ} (hq0 : 0 < q) (hq : q < 1 / 2) (z : ℕ) :
+    nakamotoP q z ≤ 2 * ((q / (1 - q)) * Real.exp (1 - q / (1 - q))) ^ z := by
+  have h1q : 0 < 1 - q := by linarith
+  set r := q / (1 - q) with hr
+  have hr0 : 0 < r := div_pos hq0 h1q
+  have hr1 : r ≤ 1 := by rw [hr, div_le_one h1q]; linarith
+  have hz : (0 : ℝ) ≤ z := Nat.cast_nonneg z
+  set b := (r * Real.exp (1 - r)) ^ z
+  -- split P = (1 - S) + T
+  have hsplit : nakamotoP q z = (1 - ∑ k ∈ Finset.range (z + 1), poissonW (z * r) k) +
+      ∑ k ∈ Finset.range (z + 1), poissonW (z * r) k * r ^ (z - k) := by
+    unfold nakamotoP
+    rw [← hr]
+    simp only [mul_sub, mul_one, Finset.sum_sub_distrib]; ring
+  have hS : ∑ k ∈ Finset.range (z + 1), poissonW (z * r) k =
+      Real.exp (-(z * r)) * ∑ k ∈ Finset.range (z + 1), ((z : ℝ) * r) ^ k / k.factorial := by
+    rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun k _ => by rw [poissonW, mul_div_assoc]
+  have hT : ∑ k ∈ Finset.range (z + 1), poissonW (z * r) k * r ^ (z - k) =
+      Real.exp (-(z * r)) * (r ^ z * ∑ k ∈ Finset.range (z + 1), (z : ℝ) ^ k / k.factorial) := by
+    rw [Finset.mul_sum, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun k hk => ?_
+    have hk' : k ≤ z := Nat.lt_succ_iff.mp (Finset.mem_range.mp hk)
+    have : r ^ k * r ^ (z - k) = r ^ z := by rw [← pow_add, Nat.add_sub_cancel' hk']
+    rw [poissonW, mul_pow, ← this]; ring
+  have hA : 1 - ∑ k ∈ Finset.range (z + 1), poissonW (z * r) k ≤ b := by
+    have h := exp_le_partial_add hr0 hr1 z
+    have h' := mul_le_mul_of_nonneg_left h (Real.exp_pos (-(z * r))).le
+    rw [mul_add, ← Real.exp_add, neg_add_cancel, Real.exp_zero, exp_tilt_eq] at h'
+    rw [hS]; linarith
+  have hB : ∑ k ∈ Finset.range (z + 1), poissonW (z * r) k * r ^ (z - k) ≤ b := by
+    show _ ≤ (r * Real.exp (1 - r)) ^ z
+    rw [hT, ← exp_tilt_eq]
+    exact mul_le_mul_of_nonneg_left
+      (mul_le_mul_of_nonneg_left (Real.sum_le_exp_of_nonneg hz _) (by positivity))
+      (Real.exp_pos _).le
+  rw [hsplit]; linarith
+
+lemma tilt_base_lt_one {r : ℝ} (hr1 : r < 1) : r * Real.exp (1 - r) < 1 := by
+  have h := Real.add_one_lt_exp (x := r - 1) (by linarith)
+  have he : Real.exp (r - 1) * Real.exp (1 - r) = 1 := by
+    rw [← Real.exp_add]; simp
+  have hpos := Real.exp_pos (1 - r)
+  nlinarith
+
+/-- **`P(z) → 0`** as confirmations grow, for any attacker share `0 < q < 1/2`. -/
+theorem nakamotoP_tendsto_zero {q : ℝ} (hq0 : 0 < q) (hq : q < 1 / 2) :
+    Tendsto (fun z : ℕ => nakamotoP q z) atTop (𝓝 0) := by
+  have h1q : 0 < 1 - q := by linarith
+  have hr0 : 0 ≤ q / (1 - q) := (div_pos hq0 h1q).le
+  have hr1 : q / (1 - q) < 1 := by rw [div_lt_one h1q]; linarith
+  have hb0 : 0 ≤ q / (1 - q) * Real.exp (1 - q / (1 - q)) := by positivity
+  have hlim := (tendsto_pow_atTop_nhds_zero_of_lt_one hb0 (tilt_base_lt_one hr1)).const_mul 2
+  rw [mul_zero] at hlim
+  exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hlim
+    (fun z => (nakamotoP_mem_unit hq0.le hq.le z).1) (fun z => nakamotoP_le_exp hq0 hq z)
+
 end BtcNakamoto
 
 #print axioms BtcNakamoto.catchUp_prob_of_honest_majority
@@ -406,3 +534,6 @@ end BtcNakamoto
 #print axioms BtcNakamoto.nakamotoP_eq_catchUp
 #print axioms BtcNakamoto.nakamotoP_q01_z1
 #print axioms BtcNakamoto.nakamotoP_q01_z5
+#print axioms BtcNakamoto.nakamotoP_q03_z5
+#print axioms BtcNakamoto.nakamotoP_le_exp
+#print axioms BtcNakamoto.nakamotoP_tendsto_zero
