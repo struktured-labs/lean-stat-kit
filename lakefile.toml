@@ -1,6 +1,6 @@
 name = "statkit"
 version = "0.2.0"
-defaultTargets = ["StatKit", "Examples"]
+defaultTargets = ["StatKit", "Examples", "ChainProb"]
 
 [leanOptions]
 autoImplicit = false
@@ -18,3 +18,7 @@ name = "StatKit"
 # worked examples (synthetic toy data; BTC Bitstamp daily closes as an illustration only)
 [[lean_lib]]
 name = "Examples"
+
+# Bitcoin mining (geometric hashes-until-block) and Nakamoto 11 catch-up / double-spend bounds
+[[lean_lib]]
+name = "ChainProb"
