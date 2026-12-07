@@ -1,0 +1,17 @@
+ChainProb/NakamotoProbe.lean:9:88: error: unsolved goals
+⊢ False
+ChainProb/NakamotoProbe.lean:19:2: error: linarith failed to find a contradiction
+hE :
+  45407566878775949171 / 79141256919069561216 ≤ Real.exp (-(5 / 9)) + 1220703125 / 372280472547303215960064 ∧
+    Real.exp (-(5 / 9)) ≤ 213597194597763285603509 / 372280472547303215960064
+a✝ :
+  11421 / 12500000 ≤
+    1 -
+      (Real.exp (-(5 / 9)) * (59048 / 59049) + Real.exp (-(5 / 9)) * (5 / 9) * (6560 / 6561) +
+            Real.exp (-(5 / 9)) * (25 / 81) / 2 * (728 / 729) +
+          Real.exp (-(5 / 9)) * (125 / 729) / 6 * (80 / 81) +
+        Real.exp (-(5 / 9)) * (625 / 6561) / 24 * (8 / 9))
+⊢ False
+failed
+ChainProb/NakamotoProbe.lean:22:8: warning: declaration uses `sorry`
+'probe_sorry' depends on axioms: [propext, sorryAx, Classical.choice, Quot.sound]
