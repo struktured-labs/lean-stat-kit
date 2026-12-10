@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -85,6 +85,16 @@ tr '\n' ' ' < "$TMP/planted.txt" | grep -q "permPValue_adj' depends on axioms: \
   || die "planted sorry did not reach permPValue_adj's axioms"
 if python3 tools/check_axioms.py "$TMP/planted.txt" 1 >/dev/null; then die "audit accepted planted sorry"; fi
 echo "planted sorry correctly rejected (permPValue_adj depends on sorryAx)"
+
+echo "== 9b. wrong-posterior probe (Beta-Bernoulli: wrong parameter / mean / predictive must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/BetaBernWrongPosteriorProbe.lean > "$TMP/bbprobe.txt" 2>&1
+BE=$?
+set -e
+[ "$BE" -ne 0 ] || die "wrong-posterior probe compiled"
+NE=$(grep -c ": error" "$TMP/bbprobe.txt" || true)
+[ "$NE" -ge 3 ] || { cat "$TMP/bbprobe.txt"; die "wrong-posterior probe: expected 3 errors, got $NE"; }
+echo "wrong-posterior probe correctly rejected ($NE errors, lean exit $BE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
