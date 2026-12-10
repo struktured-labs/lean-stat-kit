@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/MCUncertainty StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/MCUncertainty StatKit/MCResampling StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -86,8 +86,8 @@ tr '\n' ' ' < "$TMP/planted.txt" | grep -q "permPValue_adj' depends on axioms: \
 if python3 tools/check_axioms.py "$TMP/planted.txt" 1 >/dev/null; then die "audit accepted planted sorry"; fi
 echo "planted sorry correctly rejected (permPValue_adj depends on sorryAx)"
 
-echo "== 9b. MC-uncertainty negative probes (wrong variance constant / wrong sample size MUST fail)"
-for pr in MCWrongVarianceProbe MCWrongSampleSizeProbe; do
+echo "== 9b. MC negative probes (wrong variance constant / wrong sample size / wrong resampling mean MUST fail)"
+for pr in MCWrongVarianceProbe MCWrongSampleSizeProbe MCResampWrongMeanProbe; do
   set +e; nice -n 10 "$L" -j1 tools/probe/$pr.lean > "$TMP/$pr.txt" 2>&1; pe=$?; set -e
   [ "$pe" -ne 0 ] || die "$pr compiled (should fail)"
   grep -q "error" "$TMP/$pr.txt" || die "$pr: no error reported"
