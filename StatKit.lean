@@ -8,3 +8,5 @@ import StatKit.Bridge
 import StatKit.Permutation
 import StatKit.PermValidity
 import StatKit.BetaBernoulli
+import StatKit.GammaPoisson
+import StatKit.NormalNormal

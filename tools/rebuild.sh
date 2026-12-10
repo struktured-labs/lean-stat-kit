@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -95,6 +95,16 @@ set -e
 NE=$(grep -c ": error" "$TMP/bbprobe.txt" || true)
 [ "$NE" -ge 3 ] || { cat "$TMP/bbprobe.txt"; die "wrong-posterior probe: expected 3 errors, got $NE"; }
 echo "wrong-posterior probe correctly rejected ($NE errors, lean exit $BE)"
+
+echo "== 9c. wrong-posterior probe (Gamma-Poisson + Normal-Normal: wrong parameter / mean must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/GammaPoisWrongPosteriorProbe.lean > "$TMP/gpprobe.txt" 2>&1
+GE=$?
+set -e
+[ "$GE" -ne 0 ] || die "gamma-poisson wrong-posterior probe compiled"
+NG=$(grep -c ": error" "$TMP/gpprobe.txt" || true)
+[ "$NG" -ge 4 ] || { cat "$TMP/gpprobe.txt"; die "gamma-poisson probe: expected 4 errors, got $NG"; }
+echo "gamma-poisson/normal-normal wrong-posterior probe correctly rejected ($NG errors, lean exit $GE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
