@@ -10,3 +10,4 @@ import StatKit.PermValidity
 import StatKit.BetaBernoulli
 import StatKit.GammaPoisson
 import StatKit.NormalNormal
+import StatKit.NormalInvGamma
