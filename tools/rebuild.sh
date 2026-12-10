@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -115,6 +115,16 @@ set -e
 NI=$(grep -c ": error" "$TMP/nigprobe.txt" || true)
 [ "$NI" -ge 3 ] || { cat "$TMP/nigprobe.txt"; die "normal-invgamma probe: expected 3 errors, got $NI"; }
 echo "normal-invgamma wrong-posterior probe correctly rejected ($NI errors, lean exit $IE)"
+
+echo "== 9e. wrong-posterior probe (Dirichlet-multinomial: wrong parameter / mean / evidence / measure must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/DirMultWrongPosteriorProbe.lean > "$TMP/dmprobe.txt" 2>&1
+DE=$?
+set -e
+[ "$DE" -ne 0 ] || die "dirichlet-multinomial wrong-posterior probe compiled"
+ND=$(grep -c ": error" "$TMP/dmprobe.txt" || true)
+[ "$ND" -ge 4 ] || { cat "$TMP/dmprobe.txt"; die "dirichlet-multinomial probe: expected 4 errors, got $ND"; }
+echo "dirichlet-multinomial wrong-posterior probe correctly rejected ($ND errors, lean exit $DE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

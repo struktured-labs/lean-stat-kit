@@ -11,3 +11,4 @@ import StatKit.BetaBernoulli
 import StatKit.GammaPoisson
 import StatKit.NormalNormal
 import StatKit.NormalInvGamma
+import StatKit.DirichletMultinomial
