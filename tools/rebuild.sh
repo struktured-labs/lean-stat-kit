@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -394,6 +394,16 @@ set -e
 NSH=$(grep -c ": error" "$TMP/shprobe.txt" || true)
 [ "$NSH" -ge 4 ] || { cat "$TMP/shprobe.txt"; die "ShrinkageWrongProbe: expected >=4 errors, got $NSH"; }
 echo "ShrinkageWrongProbe correctly rejected ($NSH errors, lean exit $SHE)"
+
+echo "== 10g. extreme-values probe (gumbelCDF 0 = 1/2 / GPD excess keeps old scale / union bound violated / Hill not scale invariant / 1/log 2 beats Pareto MLE must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ExtremeValuesWrongProbe.lean > "$TMP/evtprobe.txt" 2>&1
+EVTE=$?
+set -e
+[ "$EVTE" -ne 0 ] || die "ExtremeValuesWrongProbe compiled"
+NEVT=$(grep -c ": error" "$TMP/evtprobe.txt" || true)
+[ "$NEVT" -ge 5 ] || { cat "$TMP/evtprobe.txt"; die "ExtremeValuesWrongProbe: expected >=5 errors, got $NEVT"; }
+echo "ExtremeValuesWrongProbe correctly rejected ($NEVT errors, lean exit $EVTE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

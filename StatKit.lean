@@ -38,3 +38,4 @@ import StatKit.Bootstrap
 import StatKit.SurvivalAnalysis
 import StatKit.ExponentialFamilies
 import StatKit.Shrinkage
+import StatKit.ExtremeValues
