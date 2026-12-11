@@ -30,3 +30,4 @@ import StatKit.Concentration
 import StatKit.FinancialStats
 import StatKit.Sufficiency
 import StatKit.InformationTheory
+import StatKit.MCMC
