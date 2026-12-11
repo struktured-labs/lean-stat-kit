@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -284,6 +284,16 @@ set -e
 NCC=$(grep -c ": error" "$TMP/ccprobe.txt" || true)
 [ "$NCC" -ge 4 ] || { cat "$TMP/ccprobe.txt"; die "concentration probe: expected >=4 errors, got $NCC"; }
 echo "concentration wrong probe correctly rejected ($NCC errors, lean exit $CCE)"
+
+echo "== 9v. financial-stats probe (wrong Kelly fraction / 2/5 beats 1/5, VaR subadditive on bond example, CVaR superadditive must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/FinancialStatsWrongProbe.lean > "$TMP/fsprobe.txt" 2>&1
+FSE=$?
+set -e
+[ "$FSE" -ne 0 ] || die "financial-stats wrong probe compiled"
+NFS=$(grep -c ": error" "$TMP/fsprobe.txt" || true)
+[ "$NFS" -ge 4 ] || { cat "$TMP/fsprobe.txt"; die "financial-stats probe: expected >=4 errors, got $NFS"; }
+echo "financial-stats wrong probe correctly rejected ($NFS errors, lean exit $FSE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
