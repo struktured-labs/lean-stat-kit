@@ -44,3 +44,4 @@ import StatKit.RankTests
 import StatKit.ANOVA
 import StatKit.ContingencyTables
 import StatKit.TimeSeries
+import StatKit.StochasticApproximation
