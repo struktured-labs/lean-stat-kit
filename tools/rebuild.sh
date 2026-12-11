@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -153,6 +153,17 @@ set -e
 NT=$(grep -c ": error" "$TMP/stprobe.txt" || true)
 [ "$NT" -ge 3 ] || { cat "$TMP/stprobe.txt"; die "student-t probe: expected 3 errors, got $NT"; }
 echo "student-t wrong probe correctly rejected ($NT errors, lean exit $TE)"
+
+
+echo "== 9i. multiple-testing probe (wrong Bonferroni / Holm / Sidak must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/MultipleTestingWrongProbe.lean > "$TMP/mtprobe.txt" 2>&1
+ME=$?
+set -e
+[ "$ME" -ne 0 ] || die "multiple-testing wrong probe compiled"
+NM=$(grep -c ": error" "$TMP/mtprobe.txt" || true)
+[ "$NM" -ge 2 ] || { cat "$TMP/mtprobe.txt"; die "multiple-testing probe: expected >=2 errors, got $NM"; }
+echo "multiple-testing wrong probe correctly rejected ($NM errors, lean exit $ME)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
