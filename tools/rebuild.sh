@@ -134,6 +134,16 @@ for pr in MCWrongVarianceProbe MCWrongSampleSizeProbe MCResampWrongMeanProbe FPS
   echo "  $pr correctly rejected (lean exit $pe): $(grep -m1 error "$TMP/$pr.txt" | cut -c1-120)"
 done
 
+echo "== 9g. Dirichlet integral probe (K=3 hypothesis-free: wrong integral / posterior / mean must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/DirKWrongIntegralProbe.lean > "$TMP/dkprobe.txt" 2>&1
+KE=$?
+set -e
+[ "$KE" -ne 0 ] || die "dirichlet-K wrong-integral probe compiled"
+NK=$(grep -c ": error" "$TMP/dkprobe.txt" || true)
+[ "$NK" -ge 3 ] || { cat "$TMP/dkprobe.txt"; die "dirichlet-K probe: expected 3 errors, got $NK"; }
+echo "dirichlet-K wrong-integral probe correctly rejected ($NK errors, lean exit $KE)"
+
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
   s=$(date +%s)

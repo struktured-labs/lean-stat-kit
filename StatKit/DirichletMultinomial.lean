@@ -25,7 +25,13 @@ Level achieved (stated exactly).
     `(αₖ + cₖ)/(Σα + n)` (`posterior_mean`), predictive `P(next = k | d)` = the same
     (`predictive_eq`, `predictive_eq_posterior_mean`), consistency
     (`posterior_mean_sub_freq_tendsto_zero`).
-  - `K = 2`: `IsDirichletBase ν₂` is PROVED for `ν₂ = Lebesgue pushed by x ↦ (x, 1-x)`
+  - every `K = n + 1 ≥ 1`: `IsDirichletBase (dirBase n)` is PROVED (`isDirichletBase_dirBase`), the
+    Dirichlet integral `∫_simplex ∏ θₖ^(αₖ-1) = ∏ Γ(αₖ)/Γ(Σαₖ)` (induction on `K`: Tonelli + the
+    scaled Beta integral, `lintegral_sliceKernel`), for `dirBase n` = Lebesgue on `ℝⁿ` pushed to
+    the simplex by `x ↦ (x, 1 - Σx)`.  Hence UNCONDITIONAL exact conjugacy for the Dirichlet measure
+    `dirichlet α`: `posterior_eq_dirichlet`, `marginal_eq_dirichlet`, `posterior_mean_dirichlet`,
+    `predictive_eq_dirichlet`, `posterior_mean_sub_freq_tendsto_zero_dirichlet`, `ex_uniform3_dirichlet`.
+  - `K = 2`: `IsDirichletBase ν₂` is also PROVED for `ν₂ = Lebesgue pushed by x ↦ (x, 1-x)`
     (`isDirichletBase_two`), and the posterior is the pushforward of
     `StatKit.BetaBernoulli.posterior` (`posterior_two`); hyperparameter, mean, density and evidence
     bridges `batch_toFin2`, `mean_toFin2`, `dirPDFReal_emb2`, `evidence_toFin2`.
@@ -34,14 +40,13 @@ Headlines.  `sequential_eq_batch`, `batch_perm`, `batch_eq_of_counts`, `mean_bat
 `dirPDFReal_mul_lik`, `evidence_eq_polya`, `evidence_snoc`, `posterior_eq_normalize`,
 `posterior_eq_prior`, `marginal_eq`, `posterior_eq_of_counts`, `posterior_perm`,
 `posterior_append`, `integral_prior_coord`, `posterior_mean`, `predictive_eq`,
-`mean_sub_freq_tendsto_zero`, `posterior_two`, `isDirichletBase_two`; examples `ex_uniform3`
+`mean_sub_freq_tendsto_zero`, `posterior_two`, `isDirichletBase_two`, `isDirichletBase_dirBase`,
+`posterior_eq_dirichlet`, `marginal_eq_dirichlet`, `posterior_mean_dirichlet`, `predictive_eq_dirichlet`; examples `ex_uniform3`
 (Dir(1,1,1), data 0,2,2,1,2 ↦ Dir(2,2,4), mean (1/4,1/4,1/2)), `ex_jeffreys4`, `ex_order`,
-`ex_polya` / `ex_evidence` (sequence probability 1/420), `ex_two`, `ex_uniform3_measure`.
+`ex_polya` / `ex_evidence` (sequence probability 1/420), `ex_two`, `ex_uniform3_measure`,
+`ex_uniform3_dirichlet` (hypothesis-free), `ex_dirichlet3_prob`.
 
 Not covered.
-* The Dirichlet integral `∫_simplex ∏ θₖ^(αₖ-1) dθ = B(α)` for general `K ≥ 3` (no Dirichlet
-  measure in Mathlib; needs an iterated Beta integral with a change of variables on the simplex).
-  It is the explicit hypothesis `IsDirichletBase ν`; proved only for `K = 2`.
 * The count-level Dirichlet-multinomial pmf (multinomial coefficient × `B(α+c)/B(α)`) and its
   normalization over all count vectors; only the sequence-level marginal is proved.
 * Improper priors (some `αₖ = 0`), boundary points of the simplex, concentration rates,
@@ -610,7 +615,290 @@ theorem ex_two :
 
 end Two
 
-/-! ## 7. Measure-level examples (any base measure normalizing Dirichlet densities) -/
+/-! ## 7. The Dirichlet integral for every `K ≥ 1` (removes `IsDirichletBase`)
+
+Base measure `dirBase n` on `Fin (n+1) → ℝ`: Lebesgue measure on `ℝⁿ` pushed forward by the chart
+`x ↦ (x, 1 - Σ x)` of the simplex.  The Dirichlet integral
+`∫_{x>0, Σx<1} ∏ xᵢ^(βᵢ-1) (1-Σx)^(β_n-1) dx = ∏ Γ(βₖ)/Γ(Σβₖ)` is proved by induction on `n`
+via the generalized integral `lintegral_sliceKernel` (Tonelli over the last coordinate, then the
+scaled Beta integral), giving `isDirichletBase_dirBase : IsDirichletBase (dirBase n)` for all `n`.
+-/
+
+/-- Scaled Beta integral `∫₀ᵗ y^(a-1) (t-y)^(c-1) dy = t^(a+c-1) B(a,c)`. -/
+theorem lintegral_scaled_beta {a c t : ℝ} (ha : 0 < a) (hc : 0 < c) (ht : 0 < t) :
+    ∫⁻ y, (if 0 < y ∧ y < t then ENNReal.ofReal (y ^ (a - 1) * (t - y) ^ (c - 1)) else 0) =
+      ENNReal.ofReal (t ^ (a + c - 1) * beta a c) := by
+  set f : ℝ → ℝ≥0∞ := fun y =>
+    if 0 < y ∧ y < t then ENNReal.ofReal (y ^ (a - 1) * (t - y) ^ (c - 1)) else 0 with hf
+  have hfm : Measurable f := by
+    refine Measurable.ite ?_ (by fun_prop) measurable_const
+    exact (measurableSet_lt measurable_const measurable_id).inter
+      (measurableSet_lt measurable_id measurable_const)
+  have hmap : ∫⁻ u, f (t * u) = ENNReal.ofReal |t⁻¹| * ∫⁻ y, f y := by
+    rw [← lintegral_map hfm (measurable_const_mul t), Real.map_volume_mul_left ht.ne',
+      lintegral_smul_measure, smul_eq_mul]
+  have hpt : ∀ u, f (t * u) = ENNReal.ofReal (t ^ (a + c - 2) * beta a c) * betaPDF a c u := by
+    intro u
+    simp only [hf, betaPDF, betaPDFReal]
+    by_cases hu : 0 < u ∧ u < 1
+    · have h1 : 0 < t * u ∧ t * u < t := ⟨mul_pos ht hu.1, by nlinarith [hu.2]⟩
+      rw [ite_eq_left h1, ite_eq_left hu, ← ENNReal.ofReal_mul (mul_nonneg (Real.rpow_nonneg ht.le _)
+        (beta_pos ha hc).le)]
+      congr 1
+      have hb := (beta_pos ha hc).ne'
+      have e1 : t - t * u = t * (1 - u) := by ring
+      rw [e1, Real.mul_rpow ht.le hu.1.le, Real.mul_rpow ht.le (by linarith [hu.2])]
+      have e2 : t ^ (a + c - 2) = t ^ (a - 1) * t ^ (c - 1) := by
+        rw [← Real.rpow_add ht]; ring_nf
+      rw [e2]; field_simp
+    · have h1 : ¬ (0 < t * u ∧ t * u < t) := by
+        rintro ⟨h1, h2⟩
+        exact hu ⟨pos_of_mul_pos_right h1 ht.le, by nlinarith⟩
+      rw [ite_eq_right h1, ite_eq_right hu, ENNReal.ofReal_zero, mul_zero]
+  have hl : ∫⁻ u, f (t * u) = ENNReal.ofReal (t ^ (a + c - 2) * beta a c) := by
+    simp_rw [hpt]; have hbm : Measurable (betaPDF a c) := (measurable_betaPDFReal a c).ennreal_ofReal
+    rw [lintegral_const_mul _ hbm, lintegral_betaPDF_eq_one ha hc, mul_one]
+  rw [hl, abs_of_pos (inv_pos.2 ht)] at hmap
+  have hti : ENNReal.ofReal t * ENNReal.ofReal t⁻¹ = 1 := by
+    rw [← ENNReal.ofReal_mul ht.le, mul_inv_cancel₀ ht.ne', ENNReal.ofReal_one]
+  calc ∫⁻ y, f y = ENNReal.ofReal t * (ENNReal.ofReal t⁻¹ * ∫⁻ y, f y) := by
+        rw [← mul_assoc, hti, one_mul]
+    _ = ENNReal.ofReal t * ENNReal.ofReal (t ^ (a + c - 2) * beta a c) := by rw [hmap]
+    _ = ENNReal.ofReal (t ^ (a + c - 1) * beta a c) := by
+        rw [← ENNReal.ofReal_mul ht.le]; congr 1
+        have : t ^ (a + c - 1) = t * t ^ (a + c - 2) := by
+          rw [show a + c - 1 = 1 + (a + c - 2) by ring, Real.rpow_add ht, Real.rpow_one]
+        rw [this]; ring
+
+
+/-- Truncated Dirichlet-type integrand on `ℝⁿ` with "slack" exponent `b` and total `t`. -/
+noncomputable def sliceKernel {n : ℕ} (a : Fin n → ℝ) (b t : ℝ) (x : Fin n → ℝ) : ℝ≥0∞ :=
+  if (∀ i, 0 < x i) ∧ ∑ i, x i < t then
+    ENNReal.ofReal ((∏ i, x i ^ (a i - 1)) * (t - ∑ i, x i) ^ (b - 1)) else 0
+
+theorem measurable_sliceKernel {n : ℕ} (a : Fin n → ℝ) (b t : ℝ) : Measurable (sliceKernel a b t) := by
+  have h1 : MeasurableSet {x : Fin n → ℝ | ∀ i, 0 < x i} := by
+    rw [Set.ofPred_forall]
+    exact MeasurableSet.iInter fun k => measurableSet_lt measurable_const (measurable_pi_apply k)
+  have hs : MeasurableSet {x : Fin n → ℝ | (∀ i, 0 < x i) ∧ ∑ i, x i < t} :=
+    h1.inter (measurableSet_lt
+      (Finset.measurable_sum _ fun i _ => measurable_pi_apply i) measurable_const)
+  have hm : Measurable fun x : Fin n → ℝ =>
+      ENNReal.ofReal ((∏ i, x i ^ (a i - 1)) * (t - ∑ i, x i) ^ (b - 1)) := by
+    apply Measurable.ennreal_ofReal
+    apply Measurable.mul
+    · exact Finset.measurable_prod _ fun i _ => (measurable_pi_apply i).pow_const _
+    · exact (measurable_const.sub (Finset.measurable_sum _ fun i _ => measurable_pi_apply i)).pow_const _
+  unfold sliceKernel
+  exact Measurable.ite hs hm measurable_const
+
+theorem sliceKernel_eq_zero_of_nonpos {n : ℕ} (a : Fin n → ℝ) (b : ℝ) {t : ℝ} (ht : t ≤ 0)
+    (x : Fin n → ℝ) : sliceKernel a b t x = 0 := by
+  unfold sliceKernel
+  rw [ite_eq_right]
+  rintro ⟨h1, h2⟩
+  have : 0 ≤ ∑ i, x i := Finset.sum_nonneg fun i _ => (h1 i).le
+  linarith
+
+theorem sliceKernel_snoc {n : ℕ} (a : Fin (n + 1) → ℝ) (b t : ℝ) (x : Fin n → ℝ) (y : ℝ) :
+    sliceKernel a b t (Fin.snoc x y) =
+      (if 0 < y then ENNReal.ofReal (y ^ (a (Fin.last n) - 1)) else 0) *
+        sliceKernel (fun i => a (Fin.castSucc i)) b (t - y) x := by
+  unfold sliceKernel
+  simp only [Fin.sum_univ_castSucc, Fin.prod_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last,
+    Fin.forall_fin_succ']
+  by_cases hy : 0 < y
+  · rw [ite_eq_left hy]
+    by_cases hx : (∀ i, 0 < x i) ∧ ∑ i, x i < t - y
+    · rw [ite_eq_left hx, ite_eq_left ⟨⟨hx.1, hy⟩, by linarith [hx.2]⟩,
+        ← ENNReal.ofReal_mul (Real.rpow_nonneg hy.le _)]
+      congr 1
+      rw [show t - (∑ i, x i + y) = t - y - ∑ i, x i by ring]; ring
+    · rw [ite_eq_right hx, mul_zero, ite_eq_right]
+      rintro ⟨⟨h1, -⟩, h2⟩
+      exact hx ⟨h1, by linarith⟩
+  · rw [ite_eq_right hy, zero_mul, ite_eq_right]
+    rintro ⟨⟨-, h1⟩, -⟩
+    exact hy h1
+
+/-- **Generalized Dirichlet integral** (by induction on `n`, Tonelli + scaled Beta integral). -/
+theorem lintegral_sliceKernel : ∀ (n : ℕ) (a : Fin n → ℝ) (b t : ℝ), (∀ i, 0 < a i) → 0 < b → 0 < t →
+    ∫⁻ x, sliceKernel a b t x =
+      ENNReal.ofReal (t ^ (∑ i, a i + b - 1) * ((∏ i, Real.Gamma (a i)) * Real.Gamma b /
+        Real.Gamma (∑ i, a i + b)))
+  | 0, a, b, t, _, hb, ht => by
+    rw [volume_pi, Measure.pi_of_empty (x := isEmptyElim), lintegral_dirac]
+    have hg := (Real.Gamma_pos_of_pos hb).ne'
+    simp [sliceKernel, ht, hg]
+  | n + 1, a, b, t, ha, hb, ht => by
+    set a' : Fin n → ℝ := fun i => a (Fin.castSucc i) with ha'
+    set al := a (Fin.last n)
+    have ha'p : ∀ i, 0 < a' i := fun i => ha _
+    have hal : 0 < al := ha _
+    set S := ∑ i, a' i
+    have hS : 0 ≤ S := Finset.sum_nonneg fun i _ => (ha'p i).le
+    set C := (∏ i, Real.Gamma (a' i)) * Real.Gamma b / Real.Gamma (S + b)
+    have hC : 0 ≤ C := (div_pos (mul_pos (Finset.prod_pos fun i _ => Real.Gamma_pos_of_pos (ha'p i))
+      (Real.Gamma_pos_of_pos hb)) (Real.Gamma_pos_of_pos (by linarith))).le
+    have e := volume_preserving_piFinSuccAbove (fun _ : Fin (n + 1) => ℝ) (Fin.last n)
+    rw [← e.symm.lintegral_comp_emb (MeasurableEquiv.measurableEmbedding _)]
+    rw [Measure.volume_eq_prod, lintegral_prod (fun z => sliceKernel a b t ((MeasurableEquiv.piFinSuccAbove
+      (fun _ : Fin (n + 1) => ℝ) (Fin.last n)).symm z)) ((measurable_sliceKernel a b t).comp
+      (MeasurableEquiv.measurable _)).aemeasurable]
+    have hin : ∀ y : ℝ, ∫⁻ x : Fin n → ℝ, sliceKernel a b t ((MeasurableEquiv.piFinSuccAbove
+        (fun _ : Fin (n + 1) => ℝ) (Fin.last n)).symm (y, x)) =
+        (if 0 < y ∧ y < t then ENNReal.ofReal (y ^ (al - 1) * (t - y) ^ ((S + b) - 1)) else 0) *
+          ENNReal.ofReal C := by
+      intro y
+      have hpt : ∀ x : Fin n → ℝ, (MeasurableEquiv.piFinSuccAbove
+          (fun _ : Fin (n + 1) => ℝ) (Fin.last n)).symm (y, x) = Fin.snoc x y := by
+        intro x
+        simp [MeasurableEquiv.piFinSuccAbove, Fin.snocEquiv]
+      simp_rw [hpt, sliceKernel_snoc]
+      rw [lintegral_const_mul _ (measurable_sliceKernel _ _ _)]
+      by_cases hy : 0 < y ∧ y < t
+      · rw [ite_eq_left hy.1, ite_eq_left hy, lintegral_sliceKernel n a' b (t - y) ha'p hb (by linarith),
+          ← ENNReal.ofReal_mul (Real.rpow_nonneg hy.1.le _),
+          ← ENNReal.ofReal_mul (mul_nonneg (Real.rpow_nonneg hy.1.le _)
+            (Real.rpow_nonneg (by linarith) _))]
+        congr 1; ring
+      · rw [ite_eq_right hy, zero_mul]
+        by_cases h0 : 0 < y
+        · have : t - y ≤ 0 := by
+            by_contra h; exact hy ⟨h0, by linarith⟩
+          simp_rw [sliceKernel_eq_zero_of_nonpos _ _ this]; simp
+        · rw [ite_eq_right h0, zero_mul]
+    simp_rw [hin]
+    rw [lintegral_mul_const _ (by
+      refine Measurable.ite ?_ (by fun_prop) measurable_const
+      exact (measurableSet_lt measurable_const measurable_id).inter
+        (measurableSet_lt measurable_id measurable_const)),
+      lintegral_scaled_beta hal (by linarith) ht,
+      ← ENNReal.ofReal_mul (mul_nonneg (Real.rpow_nonneg ht.le _) (beta_pos hal (by linarith)).le)]
+    congr 1
+    simp only [Fin.sum_univ_castSucc, Fin.prod_univ_castSucc, beta]
+    have hg : Real.Gamma (S + b) ≠ 0 := (Real.Gamma_pos_of_pos (by linarith)).ne'
+    have hg2 : Real.Gamma (S + al + b) ≠ 0 := (Real.Gamma_pos_of_pos (by linarith)).ne'
+    have hg3 : Real.Gamma (al + (S + b)) ≠ 0 := (Real.Gamma_pos_of_pos (by linarith)).ne'
+    rw [show al + (S + b) - 1 = S + al + b - 1 by ring, show al + (S + b) = S + al + b by ring]
+    simp only [C, S, a', al]
+    have hg' : Real.Gamma (∑ i, a (Fin.castSucc i) + b) ≠ 0 := hg
+    field_simp
+
+/-- Chart of the simplex: `x ↦ (x₀, …, x_{n-1}, 1 - Σ x)`. -/
+def simplexChart {n : ℕ} (x : Fin n → ℝ) : Fin (n + 1) → ℝ := Fin.snoc x (1 - ∑ i, x i)
+
+theorem measurable_simplexChart (n : ℕ) : Measurable (simplexChart (n := n)) := by
+  refine measurable_pi_iff.2 fun k => ?_
+  refine Fin.lastCases ?_ (fun i => ?_) k
+  · simp only [simplexChart, Fin.snoc_last]
+    exact measurable_const.sub (Finset.measurable_sum _ fun i _ => measurable_pi_apply i)
+  · simp only [simplexChart, Fin.snoc_castSucc]
+    exact measurable_pi_apply i
+
+/-- Base measure on the `(n+1)`-simplex: Lebesgue measure on `ℝⁿ` pushed forward by the chart. -/
+noncomputable def dirBase (n : ℕ) : Measure (Fin (n + 1) → ℝ) :=
+  (volume : Measure (Fin n → ℝ)).map simplexChart
+
+theorem dirNorm_castSucc {n : ℕ} (β : Fin (n + 1) → ℝ) :
+    dirNorm β = (∏ i : Fin n, Real.Gamma (β (Fin.castSucc i))) * Real.Gamma (β (Fin.last n)) /
+      Real.Gamma (∑ i : Fin n, β (Fin.castSucc i) + β (Fin.last n)) := by
+  simp only [dirNorm, Fin.prod_univ_castSucc, Fin.sum_univ_castSucc]
+
+theorem ofReal_dirPDFReal_chart {n : ℕ} {β : Fin (n + 1) → ℝ} (x : Fin n → ℝ) :
+    ENNReal.ofReal (dirPDFReal β (simplexChart x)) =
+      sliceKernel (fun i => β (Fin.castSucc i)) (β (Fin.last n)) 1 x * ENNReal.ofReal (dirNorm β)⁻¹ := by
+  unfold dirPDFReal sliceKernel
+  have hmem : simplexChart x ∈ simplex ↔ (∀ i, 0 < x i) ∧ ∑ i, x i < 1 := by
+    simp only [simplex, simplexChart, Set.mem_ofPred_eq, Fin.forall_fin_succ', Fin.snoc_castSucc,
+      Fin.snoc_last, Fin.sum_univ_castSucc, sub_pos]
+    constructor
+    · rintro ⟨⟨h1, h2⟩, -⟩; exact ⟨h1, h2⟩
+    · rintro ⟨h1, h2⟩; exact ⟨⟨h1, h2⟩, by ring⟩
+  by_cases h : (∀ i, 0 < x i) ∧ ∑ i, x i < 1
+  · rw [ite_eq_left (hmem.2 h), ite_eq_left h]
+    have hk : dirKernel β (simplexChart x) =
+        (∏ i, x i ^ (β (Fin.castSucc i) - 1)) * (1 - ∑ i, x i) ^ (β (Fin.last n) - 1) := by
+      simp only [dirKernel, simplexChart, Fin.prod_univ_castSucc, Fin.snoc_castSucc, Fin.snoc_last]
+    have hk0 : 0 ≤ dirKernel β (simplexChart x) := by
+      rw [hk]
+      exact mul_nonneg (Finset.prod_nonneg fun i _ => Real.rpow_nonneg (h.1 i).le _)
+        (Real.rpow_nonneg (by linarith [h.2]) _)
+    rw [div_eq_mul_inv, ← hk]
+    by_cases hd : 0 ≤ (dirNorm β)⁻¹
+    · rw [ENNReal.ofReal_mul hk0]
+    · have hd : (dirNorm β)⁻¹ < 0 := lt_of_not_ge hd
+      rw [ENNReal.ofReal_of_nonpos hd.le, mul_zero,
+        ENNReal.ofReal_of_nonpos (mul_nonpos_of_nonneg_of_nonpos hk0 hd.le)]
+  · rw [ite_eq_right (fun hm => h (hmem.1 hm)), ite_eq_right h, zero_mul, ENNReal.ofReal_zero]
+
+/-- **The Dirichlet integral, all `K = n + 1 ≥ 1`.** Every Dirichlet density integrates to `1`
+against `dirBase n`, i.e. `∫_{simplex} ∏ θₖ^(βₖ-1) dθ = ∏ Γ(βₖ) / Γ(Σ βₖ)`. -/
+theorem isDirichletBase_dirBase (n : ℕ) : IsDirichletBase (dirBase n) := by
+  intro β hβ
+  constructor
+  rw [prior, withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ, dirBase,
+    lintegral_map (measurable_dirPDFReal β).ennreal_ofReal (measurable_simplexChart n)]
+  simp_rw [ofReal_dirPDFReal_chart]
+  rw [lintegral_mul_const _ (measurable_sliceKernel _ _ _),
+    lintegral_sliceKernel n _ _ 1 (fun i => hβ _) (hβ _) one_pos, Real.one_rpow, one_mul,
+    ← dirNorm_castSucc, ← ENNReal.ofReal_mul (dirNorm_pos hβ).le,
+    mul_inv_cancel₀ (dirNorm_pos hβ).ne', ENNReal.ofReal_one]
+
+
+/-- The Dirichlet distribution `Dir(α)` on `Fin (n+1) → ℝ` (supported on the open simplex). -/
+noncomputable def dirichlet {n : ℕ} (α : Fin (n + 1) → ℝ) : Measure (Fin (n + 1) → ℝ) :=
+  prior (dirBase n) α
+
+theorem isProbabilityMeasure_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ} (hα : ∀ k, 0 < α k) :
+    IsProbabilityMeasure (dirichlet α) :=
+  isDirichletBase_dirBase n α hα
+
+/-- **Exact Dirichlet-categorical conjugacy, unconditional, every `K = n + 1`.** -/
+theorem posterior_eq_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ} (hα : ∀ k, 0 < α k)
+    (d : List (Fin (n + 1))) : posterior (dirBase n) α d = dirichlet (batch α d) :=
+  posterior_eq_prior (isDirichletBase_dirBase n) hα d
+
+/-- Marginal likelihood `B(α + c)/B(α)`, unconditional. -/
+theorem marginal_eq_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ} (hα : ∀ k, 0 < α k)
+    (d : List (Fin (n + 1))) : marginal (dirBase n) α d = ENNReal.ofReal (evidence α d) :=
+  marginal_eq (isDirichletBase_dirBase n) hα d
+
+theorem isProbabilityMeasure_posterior_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ}
+    (hα : ∀ k, 0 < α k) (d : List (Fin (n + 1))) :
+    IsProbabilityMeasure (posterior (dirBase n) α d) :=
+  isProbabilityMeasure_posterior (isDirichletBase_dirBase n) hα d
+
+/-- `E[θₖ] = αₖ / Σα` under `Dir(α)`, unconditional. -/
+theorem integral_dirichlet_coord {n : ℕ} {α : Fin (n + 1) → ℝ} (hα : ∀ k, 0 < α k)
+    (k : Fin (n + 1)) : ∫ θ, θ k ∂(dirichlet α) = mean α k :=
+  integral_prior_coord (isDirichletBase_dirBase n) hα k
+
+/-- Posterior mean `(αₖ + cₖ)/(Σα + n)`, unconditional. -/
+theorem posterior_mean_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ} (hα : ∀ k, 0 < α k)
+    (d : List (Fin (n + 1))) (k : Fin (n + 1)) :
+    ∫ θ, θ k ∂(posterior (dirBase n) α d) = (α k + counts d k) / (total α + d.length) :=
+  posterior_mean (isDirichletBase_dirBase n) hα d k
+
+/-- Predictive `P(next = k | d) = (αₖ + cₖ)/(Σα + n)`, unconditional. -/
+theorem predictive_eq_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ} (hα : ∀ k, 0 < α k)
+    (d : List (Fin (n + 1))) (k : Fin (n + 1)) :
+    predictive (dirBase n) α d k = (α k + counts d k) / (total α + d.length) :=
+  predictive_eq (isDirichletBase_dirBase n) hα d k
+
+/-- Consistency of the posterior mean, unconditional. -/
+theorem posterior_mean_sub_freq_tendsto_zero_dirichlet {n : ℕ} {α : Fin (n + 1) → ℝ}
+    (hα : ∀ k, 0 < α k) (x : ℕ → Fin (n + 1)) (k : Fin (n + 1)) :
+    Tendsto (fun N : ℕ => (∫ θ, θ k ∂(posterior (dirBase n) α ((List.range N).map x))) -
+      (counts ((List.range N).map x) k : ℝ) / N) atTop (𝓝 0) :=
+  posterior_mean_sub_freq_tendsto_zero (isDirichletBase_dirBase n) hα x k
+
+/-- Concrete `K = 3` instance of the Dirichlet integral: `∫_{simplex} θ₀ θ₁ θ₂² dθ` normalizes
+`Dir(2,2,3)`, i.e. `Dir(2,2,3)` is a probability measure. -/
+theorem ex_dirichlet3_prob : IsProbabilityMeasure (dirichlet (![2, 2, 3] : Fin 3 → ℝ)) :=
+  isProbabilityMeasure_dirichlet (by intro k; fin_cases k <;> norm_num)
+
+/-! ## 8. Measure-level examples (any base measure normalizing Dirichlet densities) -/
 
 /-- Dir(1,1,1), data `0,2,2,1,2`: the Bayes posterior is `Dir(2,2,4)`, the posterior means are
 `(1/4, 1/4, 1/2)`, and the predictive `P(next = 2)` is `1/2`. -/
@@ -627,5 +915,14 @@ theorem ex_uniform3_measure (ν : Measure (Fin 3 → ℝ)) (hν : IsDirichletBas
   all_goals first
     | (rw [posterior_mean hν hα]; simp [counts, total, Fin.sum_univ_three]; norm_num)
     | (rw [predictive_eq hν hα]; simp [counts, total, Fin.sum_univ_three]; norm_num)
+
+/-- The same example with NO hypothesis: the actual Dirichlet measures on the 3-simplex. -/
+theorem ex_uniform3_dirichlet :
+    posterior (dirBase 2) ![1, 1, 1] [0, 2, 2, 1, 2] = dirichlet ![2, 2, 4] ∧
+      ∫ θ, θ 0 ∂(posterior (dirBase 2) ![1, 1, 1] [0, 2, 2, 1, 2]) = 1 / 4 ∧
+      ∫ θ, θ 1 ∂(posterior (dirBase 2) ![1, 1, 1] [0, 2, 2, 1, 2]) = 1 / 4 ∧
+      ∫ θ, θ 2 ∂(posterior (dirBase 2) ![1, 1, 1] [0, 2, 2, 1, 2]) = 1 / 2 ∧
+      predictive (dirBase 2) ![1, 1, 1] [0, 2, 2, 1, 2] 2 = 1 / 2 :=
+  ex_uniform3_measure (dirBase 2) (isDirichletBase_dirBase 2)
 
 end StatKit.DirichletMultinomial
