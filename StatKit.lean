@@ -21,3 +21,4 @@ import StatKit.ImportanceSampling
 import StatKit.ConfidenceIntervals
 import StatKit.DecisionTheory
 import StatKit.ConformalPrediction
+import StatKit.LinearRegression

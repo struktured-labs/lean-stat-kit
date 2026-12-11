@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -224,6 +224,16 @@ set -e
 NCP=$(grep -c ": error" "$TMP/cpprobe.txt" || true)
 [ "$NCP" -ge 4 ] || { cat "$TMP/cpprobe.txt"; die "conformal-prediction probe: expected >=4 errors, got $NCP"; }
 echo "conformal-prediction wrong probe correctly rejected ($NCP errors, lean exit $CPE)"
+
+echo "== 9p. linear-regression probe (wrong OLS slope / intercept / Gauss-Markov direction / ridge shrinkage direction / R2 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/LinearRegressionWrongProbe.lean > "$TMP/lrprobe.txt" 2>&1
+LRE=$?
+set -e
+[ "$LRE" -ne 0 ] || die "linear-regression wrong probe compiled"
+NLR=$(grep -c ": error" "$TMP/lrprobe.txt" || true)
+[ "$NLR" -ge 4 ] || { cat "$TMP/lrprobe.txt"; die "linear-regression probe: expected >=4 errors, got $NLR"; }
+echo "linear-regression wrong probe correctly rejected ($NLR errors, lean exit $LRE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
