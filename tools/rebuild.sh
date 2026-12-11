@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -344,6 +344,16 @@ set -e
 NBD=$(grep -c ": error" "$TMP/bdprobe.txt" || true)
 [ "$NBD" -ge 4 ] || { cat "$TMP/bdprobe.txt"; die "bandits probe: expected >=4 errors, got $NBD"; }
 echo "bandits wrong probe correctly rejected ($NBD errors, lean exit $BDE)"
+
+echo "== 10b. empirical-cdf probe (KS <= 1/4 on (0,1,2) / antitone ECDF / KS > 1 / variance > 1/(4n) at F=1/2 / left limit = right value must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/EmpiricalCDFWrongProbe.lean > "$TMP/ecprobe.txt" 2>&1
+ECE=$?
+set -e
+[ "$ECE" -ne 0 ] || die "empirical-cdf wrong probe compiled"
+NEC=$(grep -c ": error" "$TMP/ecprobe.txt" || true)
+[ "$NEC" -ge 4 ] || { cat "$TMP/ecprobe.txt"; die "empirical-cdf probe: expected >=4 errors, got $NEC"; }
+echo "empirical-cdf wrong probe correctly rejected ($NEC errors, lean exit $ECE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
