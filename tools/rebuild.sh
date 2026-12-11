@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -414,6 +414,16 @@ set -e
 NMART=$(grep -c ": error" "$TMP/martprobe.txt" || true)
 [ "$NMART" -ge 5 ] || { cat "$TMP/martprobe.txt"; die "MartingalesWrongProbe: expected >=5 errors, got $NMART"; }
 echo "MartingalesWrongProbe correctly rejected ($NMART errors, lean exit $MARTE)"
+
+echo "== 10i. rank-tests probe (mwU 4 / Spearman 0 / Kendall 1/2 / rank sq-dev 3 / mwUTies complement 3 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/RankTestsWrongProbe.lean > "$TMP/rankprobe.txt" 2>&1
+RANKE=$?
+set -e
+[ "$RANKE" -ne 0 ] || die "RankTestsWrongProbe compiled"
+NRANK=$(grep -c ": error" "$TMP/rankprobe.txt" || true)
+[ "$NRANK" -ge 5 ] || { cat "$TMP/rankprobe.txt"; die "RankTestsWrongProbe: expected >=5 errors, got $NRANK"; }
+echo "RankTestsWrongProbe correctly rejected ($NRANK errors, lean exit $RANKE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

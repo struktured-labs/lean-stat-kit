@@ -40,3 +40,4 @@ import StatKit.ExponentialFamilies
 import StatKit.Shrinkage
 import StatKit.ExtremeValues
 import StatKit.Martingales
+import StatKit.RankTests
