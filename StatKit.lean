@@ -32,3 +32,4 @@ import StatKit.Sufficiency
 import StatKit.InformationTheory
 import StatKit.MCMC
 import StatKit.EMAlgorithm
+import StatKit.Bandits

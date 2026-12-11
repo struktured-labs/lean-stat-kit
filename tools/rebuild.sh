@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -334,6 +334,16 @@ set -e
 NEM=$(grep -c ": error" "$TMP/emprobe.txt" || true)
 [ "$NEM" -ge 4 ] || { cat "$TMP/emprobe.txt"; die "em-algorithm probe: expected >=4 errors, got $NEM"; }
 echo "em-algorithm wrong probe correctly rejected ($NEM errors, lean exit $EME)"
+
+echo "== 10a. bandits probe (negative regret / Hoeffding s^2/16 / UCB cap c/D^2 / Hedge zero regret / tuned bound < 1 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/BanditsWrongProbe.lean > "$TMP/bdprobe.txt" 2>&1
+BDE=$?
+set -e
+[ "$BDE" -ne 0 ] || die "bandits wrong probe compiled"
+NBD=$(grep -c ": error" "$TMP/bdprobe.txt" || true)
+[ "$NBD" -ge 4 ] || { cat "$TMP/bdprobe.txt"; die "bandits probe: expected >=4 errors, got $NBD"; }
+echo "bandits wrong probe correctly rejected ($NBD errors, lean exit $BDE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
