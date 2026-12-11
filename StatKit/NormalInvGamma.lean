@@ -40,11 +40,17 @@ Headlines.
 * exact-ℚ examples `ex_std`, `ex_std_textbook`, `ex_order`, and `ex_std_measure`:
   `NG(0, 1, 1, 1)` + data 1,2,3 gives `NG(3/2, 4, 5/2, 7/2)`, `E[μ | d] = 3/2`, `E[τ | d] = 5/7`.
 
-Not covered: the marginal Student-t law of `μ` (needs the `∫ τ^(a-1) e^(-bτ)` mixture to be
-identified with a t density; Mathlib has no Student-t distribution), `E[σ²] = βₙ/(αₙ - 1)` and
-posterior variances, an explicit `InvGamma` measure on `σ²` (we state everything for `τ = 1/σ²`),
-the posterior predictive (Student-t), improper / reference priors (`κ = 0`, Jeffreys),
-multivariate (Normal-Wishart), and floating-point evaluation of `Γ`.
+* Student-t (section 6; `studentTPDFReal`, `studentT` defined here, Mathlib has none):
+  `nig_map_fst`:                   `μ`-marginal of `NG(m, κ, α, β)` is `t_{2α}(m, β/(ακ))`;
+  `posterior_map_fst`:             `μ | d ~ t_{2αₙ}(mₙ, βₙ/(αₙκₙ))`;
+  `isProbabilityMeasure_studentT`, `lintegral_studentTPDF`: the t density integrates to 1;
+  `predPDF_eq`, `predictive_eq_studentT`: posterior predictive `x_new | d ~ t_{2αₙ}(mₙ, βₙ(κₙ+1)/(αₙκₙ))`;
+  example `ex_std_student_t`: `μ | d ~ t₅(3/2, 7/20)`, `x_new | d ~ t₅(3/2, 7/4)`.
+
+Not covered: `E[σ²] = βₙ/(αₙ - 1)` and posterior variances, an explicit `InvGamma` measure on
+`σ²` (we state everything for `τ = 1/σ²`), Student-t moments / CDF / quantiles, improper /
+reference priors (`κ = 0`, Jeffreys), multivariate (Normal-Wishart), and floating-point
+evaluation of `Γ`.
 -/
 
 open MeasureTheory ProbabilityTheory Filter Topology Set Real
@@ -637,5 +643,217 @@ theorem ex_std_measure :
   · rw [posterior_eq_nig hp, hb]
   · rw [posterior_mean hp _ (by rw [hb]; norm_num), hb]
   · rw [posterior_prec_mean hp, hb, precMean]; norm_num
+
+/-! ## 6. Student-t marginal of `μ` and Student-t posterior predictive
+
+Mathlib has no Student-t law, so we define `studentTPDFReal ν μ σ2` (degrees of freedom `ν`,
+location `μ`, scale² `σ2`) and `studentT ν μ σ2 = volume.withDensity …`.  Integrating the precision
+out of the Normal-Gamma density is a Gamma integral (`nigPDF_eq_gamma`, `lintegral_nigPDF_snd`),
+giving `nig_map_fst : (nig p).map Prod.fst = studentT (2α) m (β/(ακ))`; normalization of the
+Student-t law follows (`isProbabilityMeasure_studentT`, `lintegral_studentTPDF`).  The posterior
+predictive density `predPDF p d x = ∫ N(x; μ, 1/τ) d posterior` is the one-observation evidence of
+`NG(batch p d)`, which is `t_{2αₙ}(mₙ, βₙ(κₙ+1)/(αₙκₙ))` (`predPDF_eq`, `predictive_eq_studentT`). -/
+
+/-- Student-t density with `ν` degrees of freedom, location `μ`, scale² `σ2`. -/
+noncomputable def studentTPDFReal (ν μ σ2 x : ℝ) : ℝ :=
+  Gamma ((ν + 1) / 2) / (Gamma (ν / 2) * √(ν * π * σ2)) *
+    (1 + (x - μ) ^ 2 / (ν * σ2)) ^ (-((ν + 1) / 2))
+
+/-- Student-t measure (Lebesgue measure with density `studentTPDFReal`). -/
+noncomputable def studentT (ν μ σ2 : ℝ) : Measure ℝ :=
+  volume.withDensity fun x => ENNReal.ofReal (studentTPDFReal ν μ σ2 x)
+
+theorem measurable_studentTPDFReal (ν μ σ2 : ℝ) : Measurable (studentTPDFReal ν μ σ2) := by
+  unfold studentTPDFReal; fun_prop
+
+theorem studentTPDFReal_nonneg {ν σ2 : ℝ} (hν : 0 < ν) (hσ : 0 < σ2) (μ x : ℝ) :
+    0 ≤ studentTPDFReal ν μ σ2 x := by
+  unfold studentTPDFReal
+  refine mul_nonneg (div_nonneg (Gamma_pos_of_pos (by linarith)).le
+    (mul_nonneg (Gamma_pos_of_pos (by linarith)).le (Real.sqrt_nonneg _)))
+    (Real.rpow_nonneg ?_ _)
+  have : 0 ≤ (x - μ) ^ 2 / (ν * σ2) := div_nonneg (sq_nonneg _) (mul_pos hν hσ).le
+  linarith
+
+/-- Student-t density in Normal-Gamma coordinates: `ν = 2α`, `σ2 = β/(ακ)`. -/
+theorem studentTPDFReal_nig {α β κ : ℝ} (hα : 0 < α) (hβ : 0 < β) (hκ : 0 < κ) (m x : ℝ) :
+    studentTPDFReal (2 * α) m (β / (α * κ)) x =
+      β ^ α / Gamma α * (√κ / √(2 * π)) *
+        (Gamma (α + 1 / 2) / (β + κ * (x - m) ^ 2 / 2) ^ (α + 1 / 2)) := by
+  have hr : 0 < β + κ * (x - m) ^ 2 / 2 := by positivity
+  unfold studentTPDFReal
+  have h1 : (2 * α + 1) / 2 = α + 1 / 2 := by ring
+  have h2 : 2 * α / 2 = α := by ring
+  have h3 : 2 * α * π * (β / (α * κ)) = 2 * π * β / κ := by field_simp
+  have h4 : 1 + (x - m) ^ 2 / (2 * α * (β / (α * κ))) = (β + κ * (x - m) ^ 2 / 2) / β := by
+    field_simp
+  rw [h1, h2, h3, h4, Real.rpow_neg (div_pos hr hβ).le, Real.div_rpow hr.le hβ.le,
+    inv_div, Real.rpow_add hβ, ← Real.sqrt_eq_rpow,
+    Real.sqrt_div' _ hκ.le, Real.sqrt_mul (by positivity)]
+  have hsβ : 0 < √β := Real.sqrt_pos.2 hβ
+  have hsκ : 0 < √κ := Real.sqrt_pos.2 hκ
+  have hs2 : 0 < √(2 * π) := Real.sqrt_pos.2 (by positivity)
+  have hg : 0 < Gamma α := Gamma_pos_of_pos hα
+  have hrc : 0 < (β + κ * (x - m) ^ 2 / 2) ^ α := Real.rpow_pos_of_pos hr _
+  have hrc' : 0 < (β + κ * (x - m) ^ 2 / 2) ^ (1 / 2 : ℝ) := Real.rpow_pos_of_pos hr _
+  field_simp
+
+/-- Pointwise: the Normal-Gamma density at `(μ, τ)`, `τ > 0`, is a multiple of a Gamma density
+in `τ` with shape `α + 1/2` and rate `β + κ(μ - m)²/2`. -/
+theorem nigPDF_eq_gamma {p : Params ℝ} (hp : Valid p) (μ : ℝ) {τ : ℝ} (hτ : 0 < τ) :
+    nigPDF p (μ, τ) =
+      p.β ^ p.α / Gamma p.α * (√p.κ / √(2 * π)) *
+        (Gamma (p.α + 1 / 2) / (p.β + p.κ * (μ - p.m) ^ 2 / 2) ^ (p.α + 1 / 2)) *
+        gammaPDFReal (p.α + 1 / 2) (p.β + p.κ * (μ - p.m) ^ 2 / 2) τ := by
+  have hr : 0 < p.β + p.κ * (μ - p.m) ^ 2 / 2 := by have := hp.β_pos; have := hp.κ_pos; positivity
+  have hκτ : 0 < p.κ * τ := mul_pos hp.κ_pos hτ
+  unfold nigPDF condVar
+  simp only
+  rw [gaussianPDFReal_inv hκτ, gammaPDFReal, gammaPDFReal, ite_eq_left hτ.le, ite_eq_left hτ.le,
+    Real.sqrt_mul hp.κ_pos.le, Real.sqrt_eq_rpow τ]
+  have hg : 0 < Gamma (p.α + 1 / 2) := Gamma_pos_of_pos (by linarith [hp.α_pos])
+  have hrc : 0 < (p.β + p.κ * (μ - p.m) ^ 2 / 2) ^ (p.α + 1 / 2) := Real.rpow_pos_of_pos hr _
+  have e1 : τ ^ (p.α + 1 / 2 - 1) = τ ^ (p.α - 1) * τ ^ (1 / 2 : ℝ) := by
+    rw [← Real.rpow_add hτ]; ring_nf
+  have e2 : rexp (-((p.β + p.κ * (μ - p.m) ^ 2 / 2) * τ)) =
+      rexp (-(p.β * τ)) * rexp (-(p.κ * τ * (μ - p.m) ^ 2) / 2) := by
+    rw [← Real.exp_add]; ring_nf
+  rw [e1, e2]
+  set G := Gamma (p.α + 1 / 2)
+  set R := (p.β + p.κ * (μ - p.m) ^ 2 / 2) ^ (p.α + 1 / 2)
+  have hG : G ≠ 0 := hg.ne'
+  have hR : R ≠ 0 := hrc.ne'
+  field_simp
+
+/-- **Mixture integral.** Integrating the precision out of the Normal-Gamma density gives the
+Student-t density `t_{2α}(m, β/(ακ))` in `μ`. -/
+theorem lintegral_nigPDF_snd {p : Params ℝ} (hp : Valid p) (μ : ℝ) :
+    ∫⁻ τ, ENNReal.ofReal (nigPDF p (μ, τ)) =
+      ENNReal.ofReal (studentTPDFReal (2 * p.α) p.m (p.β / (p.α * p.κ)) μ) := by
+  have hr : 0 < p.β + p.κ * (μ - p.m) ^ 2 / 2 := by have := hp.β_pos; have := hp.κ_pos; positivity
+  have ha : 0 < p.α + 1 / 2 := by linarith [hp.α_pos]
+  set C := p.β ^ p.α / Gamma p.α * (√p.κ / √(2 * π)) *
+        (Gamma (p.α + 1 / 2) / (p.β + p.κ * (μ - p.m) ^ 2 / 2) ^ (p.α + 1 / 2)) with hC
+  have hC0 : 0 ≤ C := by
+    have := hp.β_pos; have := Gamma_pos_of_pos hp.α_pos; have := Gamma_pos_of_pos ha
+    have := Real.rpow_pos_of_pos hr (p.α + 1 / 2); positivity
+  have hae : (fun τ => ENNReal.ofReal (nigPDF p (μ, τ))) =ᵐ[volume]
+      fun τ => ENNReal.ofReal C * gammaPDF (p.α + 1 / 2) (p.β + p.κ * (μ - p.m) ^ 2 / 2) τ := by
+    filter_upwards [ae_ne_zero] with τ hτ0
+    rcases lt_or_gt_of_ne hτ0 with h | h
+    · simp [nigPDF, gammaPDF, gammaPDFReal, not_le.2 h]
+    · rw [nigPDF_eq_gamma hp μ h, gammaPDF, ENNReal.ofReal_mul hC0]
+  have hgm : Measurable (gammaPDF (p.α + 1 / 2) (p.β + p.κ * (μ - p.m) ^ 2 / 2)) :=
+    (measurable_gammaPDFReal _ _).ennreal_ofReal
+  rw [lintegral_congr_ae hae, lintegral_const_mul _ hgm,
+    lintegral_gammaPDF_eq_one ha hr, mul_one, studentTPDFReal_nig hp.α_pos hp.β_pos hp.κ_pos]
+
+/-- **Marginal of `μ` under `NG(m, κ, α, β)` is Student-t** with `2α` degrees of freedom,
+location `m`, scale² `β/(ακ)`. -/
+theorem nig_map_fst {p : Params ℝ} (hp : Valid p) :
+    (nig p).map Prod.fst = studentT (2 * p.α) p.m (p.β / (p.α * p.κ)) := by
+  ext s hs
+  rw [Measure.map_apply measurable_fst hs, nig, withDensity_apply _ (hs.preimage measurable_fst),
+    studentT, withDensity_apply _ hs, ← lintegral_indicator (hs.preimage measurable_fst),
+    ← lintegral_indicator hs, Measure.volume_eq_prod,
+    lintegral_prod _ ((measurable_nigPDF p).ennreal_ofReal.indicator
+      (hs.preimage measurable_fst)).aemeasurable]
+  refine lintegral_congr fun μ => ?_
+  by_cases hμ : μ ∈ s
+  · rw [indicator_of_mem hμ, ← lintegral_nigPDF_snd hp μ]
+    refine lintegral_congr fun τ => ?_
+    rw [indicator_of_mem (show (μ, τ) ∈ Prod.fst ⁻¹' s from hμ)]
+  · rw [indicator_of_notMem hμ]
+    have : ∀ τ : ℝ, (Prod.fst ⁻¹' s).indicator (fun q => ENNReal.ofReal (nigPDF p q)) (μ, τ) = 0 :=
+      fun τ => indicator_of_notMem (show (μ, τ) ∉ Prod.fst ⁻¹' s from hμ) _
+    simp_rw [this, lintegral_zero]
+
+/-- The Student-t law is a probability measure (`ν > 0`, `σ2 > 0`): it is the `μ`-marginal of
+`NG(μ, 1, ν/2, σ2 ν/2)`. -/
+theorem isProbabilityMeasure_studentT {ν σ2 : ℝ} (hν : 0 < ν) (hσ : 0 < σ2) (μ : ℝ) :
+    IsProbabilityMeasure (studentT ν μ σ2) := by
+  have hp : Valid (⟨μ, 1, ν / 2, σ2 * ν / 2⟩ : Params ℝ) :=
+    ⟨one_pos, by positivity, by positivity⟩
+  have h := nig_map_fst hp
+  simp only at h
+  rw [show 2 * (ν / 2) = ν by ring, show σ2 * ν / 2 / (ν / 2 * 1) = σ2 by field_simp] at h
+  have := isProbabilityMeasure_nig hp
+  rw [← h]
+  exact (Measure.isProbabilityMeasure_map_iff measurable_fst.aemeasurable).2 this
+
+/-- `∫ t-density = 1`. -/
+theorem lintegral_studentTPDF {ν σ2 : ℝ} (hν : 0 < ν) (hσ : 0 < σ2) (μ : ℝ) :
+    ∫⁻ x, ENNReal.ofReal (studentTPDFReal ν μ σ2 x) = 1 := by
+  have := isProbabilityMeasure_studentT hν hσ μ
+  have h := measure_univ (μ := studentT ν μ σ2)
+  rwa [studentT, withDensity_apply _ MeasurableSet.univ, Measure.restrict_univ] at h
+
+/-- **Posterior marginal of `μ` is Student-t**: `t_{2αₙ}(mₙ, βₙ/(αₙ κₙ))`. -/
+theorem posterior_map_fst {p : Params ℝ} (hp : Valid p) (d : List ℝ) :
+    (posterior p d).map Prod.fst =
+      studentT (2 * (batch p d).α) (batch p d).m ((batch p d).β / ((batch p d).α * (batch p d).κ)) := by
+  rw [posterior_eq_nig hp, nig_map_fst (hp.batch d)]
+
+/-! ### Posterior predictive -/
+
+/-- Posterior predictive density of a new observation `x`: `∫ N(x; μ, 1/τ) d(posterior)(μ, τ)`. -/
+noncomputable def predPDF (p : Params ℝ) (d : List ℝ) (x : ℝ) : ℝ≥0∞ :=
+  ∫⁻ q, ENNReal.ofReal (lik [x] q) ∂(posterior p d)
+
+/-- Posterior predictive law (Lebesgue measure with density `predPDF`). -/
+noncomputable def predictive (p : Params ℝ) (d : List ℝ) : Measure ℝ :=
+  volume.withDensity (predPDF p d)
+
+/-- One-step prior predictive: the evidence of a single observation is a Student-t density
+`t_{2α}(m, β(κ+1)/(ακ))`. -/
+theorem evidence_single_eq {p : Params ℝ} (hp : Valid p) (x : ℝ) :
+    evidence p [x] = studentTPDFReal (2 * p.α) p.m (p.β * (p.κ + 1) / (p.α * p.κ)) x := by
+  have hκ := hp.κ_pos; have hα := hp.α_pos; have hβ := hp.β_pos
+  have hk' : 0 < p.κ / (p.κ + 1) := by positivity
+  have e : p.β * (p.κ + 1) / (p.α * p.κ) = p.β / (p.α * (p.κ / (p.κ + 1))) := by field_simp
+  rw [e, studentTPDFReal_nig hα hβ hk', evidence]
+  have hb : batch p [x] = ⟨(p.κ * p.m + x) / (p.κ + 1), p.κ + 1, p.α + 1 / 2,
+      p.β + p.κ / (p.κ + 1) * (x - p.m) ^ 2 / 2⟩ := by
+    simp only [batch, sumSq, List.sum_cons, List.sum_nil, List.map_cons, List.map_nil,
+      List.length_cons, List.length_nil]
+    ext
+    all_goals (norm_num; try field_simp; try ring)
+  rw [hb]
+  simp only [List.length_cons, List.length_nil, pow_one, zero_add]
+  rw [Real.sqrt_div' _ (by linarith : (0:ℝ) ≤ p.κ + 1)]
+  have : 0 < √(p.κ + 1) := Real.sqrt_pos.2 (by linarith)
+  have : 0 < √(2 * π) := Real.sqrt_pos.2 (by positivity)
+  ring
+
+/-- **Posterior predictive is Student-t**: `t_{2αₙ}(mₙ, βₙ(κₙ+1)/(αₙ κₙ))`. -/
+theorem predPDF_eq {p : Params ℝ} (hp : Valid p) (d : List ℝ) (x : ℝ) :
+    predPDF p d x = ENNReal.ofReal (studentTPDFReal (2 * (batch p d).α) (batch p d).m
+      ((batch p d).β * ((batch p d).κ + 1) / ((batch p d).α * (batch p d).κ)) x) := by
+  rw [predPDF, posterior_eq_nig hp, ← marginal, marginal_eq (hp.batch d),
+    evidence_single_eq (hp.batch d)]
+
+theorem predictive_eq_studentT {p : Params ℝ} (hp : Valid p) (d : List ℝ) :
+    predictive p d = studentT (2 * (batch p d).α) (batch p d).m
+      ((batch p d).β * ((batch p d).κ + 1) / ((batch p d).α * (batch p d).κ)) := by
+  rw [predictive, studentT]; congr 1; funext x; exact predPDF_eq hp d x
+
+theorem isProbabilityMeasure_predictive {p : Params ℝ} (hp : Valid p) (d : List ℝ) :
+    IsProbabilityMeasure (predictive p d) := by
+  have hb := hp.batch d
+  rw [predictive_eq_studentT hp]
+  exact isProbabilityMeasure_studentT (by linarith [hb.α_pos])
+    (by have := hb.α_pos; have := hb.β_pos; have := hb.κ_pos; positivity) _
+
+/-- Example: `NG(0, 1, 1, 1)` + data 1,2,3 ⇒ `μ | d ~ t₅(3/2, 7/20)` and the next observation
+`~ t₅(3/2, 7/4)`. -/
+theorem ex_std_student_t :
+    (posterior ⟨0, 1, 1, 1⟩ [1, 2, 3]).map Prod.fst = studentT 5 (3 / 2) (7 / 20) ∧
+      predictive ⟨0, 1, 1, 1⟩ [1, 2, 3] = studentT 5 (3 / 2) (7 / 4) := by
+  have hp : Valid (⟨0, 1, 1, 1⟩ : Params ℝ) := ⟨one_pos, one_pos, one_pos⟩
+  have hb : batch (⟨0, 1, 1, 1⟩ : Params ℝ) [1, 2, 3] = ⟨3 / 2, 4, 5 / 2, 7 / 2⟩ := by
+    norm_num [batch, sumSq]
+  refine ⟨?_, ?_⟩
+  · rw [posterior_map_fst hp, hb]; norm_num
+  · rw [predictive_eq_studentT hp, hb]; norm_num
 
 end StatKit.NormalInvGamma

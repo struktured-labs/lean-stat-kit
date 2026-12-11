@@ -144,6 +144,16 @@ NK=$(grep -c ": error" "$TMP/dkprobe.txt" || true)
 [ "$NK" -ge 3 ] || { cat "$TMP/dkprobe.txt"; die "dirichlet-K probe: expected 3 errors, got $NK"; }
 echo "dirichlet-K wrong-integral probe correctly rejected ($NK errors, lean exit $KE)"
 
+echo "== 9h. Student-t probe (NIG: wrong df / predictive scale / location must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/NIGStudentTWrongProbe.lean > "$TMP/stprobe.txt" 2>&1
+TE=$?
+set -e
+[ "$TE" -ne 0 ] || die "student-t wrong probe compiled"
+NT=$(grep -c ": error" "$TMP/stprobe.txt" || true)
+[ "$NT" -ge 3 ] || { cat "$TMP/stprobe.txt"; die "student-t probe: expected 3 errors, got $NT"; }
+echo "student-t wrong probe correctly rejected ($NT errors, lean exit $TE)"
+
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
   s=$(date +%s)
