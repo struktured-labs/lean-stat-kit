@@ -37,3 +37,4 @@ import StatKit.EmpiricalCDF
 import StatKit.Bootstrap
 import StatKit.SurvivalAnalysis
 import StatKit.ExponentialFamilies
+import StatKit.Shrinkage

@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -384,6 +384,16 @@ set -e
 NEF=$(grep -c ": error" "$TMP/efprobe.txt" || true)
 [ "$NEF" -ge 4 ] || { cat "$TMP/efprobe.txt"; die "ExponentialFamiliesWrongProbe: expected >=4 errors, got $NEF"; }
 echo "ExponentialFamiliesWrongProbe correctly rejected ($NEF errors, lean exit $EFE)"
+
+echo "== 10f. shrinkage probe (JS beats MLE at p=2 / strict dominance at c=2(p-2)sigma2 / divergence 1 / optimal linear >= MLE / ridge >= OLS must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ShrinkageWrongProbe.lean > "$TMP/shprobe.txt" 2>&1
+SHE=$?
+set -e
+[ "$SHE" -ne 0 ] || die "ShrinkageWrongProbe compiled"
+NSH=$(grep -c ": error" "$TMP/shprobe.txt" || true)
+[ "$NSH" -ge 4 ] || { cat "$TMP/shprobe.txt"; die "ShrinkageWrongProbe: expected >=4 errors, got $NSH"; }
+echo "ShrinkageWrongProbe correctly rejected ($NSH errors, lean exit $SHE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
