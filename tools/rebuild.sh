@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -184,6 +184,16 @@ set -e
 NV=$(grep -c ": error" "$TMP/vlprobe.txt" || true)
 [ "$NV" -ge 4 ] || { cat "$TMP/vlprobe.txt"; die "sharp-Ville probe: expected >=4 errors, got $NV"; }
 echo "sharp-Ville / e-to-p wrong probe correctly rejected ($NV errors, lean exit $VE)"
+
+echo "== 9l. importance-sampling probe (wrong ESS value / bounds / SNIS sign must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ImportanceSamplingWrongProbe.lean > "$TMP/isprobe.txt" 2>&1
+SE=$?
+set -e
+[ "$SE" -ne 0 ] || die "importance-sampling wrong probe compiled"
+NS=$(grep -c ": error" "$TMP/isprobe.txt" || true)
+[ "$NS" -ge 4 ] || { cat "$TMP/isprobe.txt"; die "importance-sampling probe: expected >=4 errors, got $NS"; }
+echo "importance-sampling wrong probe correctly rejected ($NS errors, lean exit $SE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

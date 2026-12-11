@@ -17,3 +17,4 @@ import StatKit.MCResampling
 import StatKit.FPPValue
 import StatKit.MultipleTesting
 import StatKit.EValues
+import StatKit.ImportanceSampling
