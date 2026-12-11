@@ -12,3 +12,6 @@ import StatKit.GammaPoisson
 import StatKit.NormalNormal
 import StatKit.NormalInvGamma
 import StatKit.DirichletMultinomial
+import StatKit.MCUncertainty
+import StatKit.MCResampling
+import StatKit.FPPValue

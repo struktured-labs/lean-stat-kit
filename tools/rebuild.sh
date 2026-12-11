@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -125,6 +125,14 @@ set -e
 ND=$(grep -c ": error" "$TMP/dmprobe.txt" || true)
 [ "$ND" -ge 4 ] || { cat "$TMP/dmprobe.txt"; die "dirichlet-multinomial probe: expected 4 errors, got $ND"; }
 echo "dirichlet-multinomial wrong-posterior probe correctly rejected ($ND errors, lean exit $DE)"
+
+echo "== 9f. MC/FP negative probes (wrong variance constant / wrong sample size / wrong resampling mean / summation-within-u MUST fail)"
+for pr in MCWrongVarianceProbe MCWrongSampleSizeProbe MCResampWrongMeanProbe FPSumWithinUProbe; do
+  set +e; nice -n 10 "$L" -j1 tools/probe/$pr.lean > "$TMP/$pr.txt" 2>&1; pe=$?; set -e
+  [ "$pe" -ne 0 ] || die "$pr compiled (should fail)"
+  grep -q "error" "$TMP/$pr.txt" || die "$pr: no error reported"
+  echo "  $pr correctly rejected (lean exit $pe): $(grep -m1 error "$TMP/$pr.txt" | cut -c1-120)"
+done
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
