@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -194,6 +194,16 @@ set -e
 NS=$(grep -c ": error" "$TMP/isprobe.txt" || true)
 [ "$NS" -ge 4 ] || { cat "$TMP/isprobe.txt"; die "importance-sampling probe: expected >=4 errors, got $NS"; }
 echo "importance-sampling wrong probe correctly rejected ($NS errors, lean exit $SE)"
+
+echo "== 9m. confidence-interval probe (wrong FP widening direction / Chebyshev / Hoeffding radius must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ConfidenceIntervalsWrongProbe.lean > "$TMP/ciprobe.txt" 2>&1
+CE=$?
+set -e
+[ "$CE" -ne 0 ] || die "confidence-interval wrong probe compiled"
+NC=$(grep -c ": error" "$TMP/ciprobe.txt" || true)
+[ "$NC" -ge 4 ] || { cat "$TMP/ciprobe.txt"; die "confidence-interval probe: expected >=4 errors, got $NC"; }
+echo "confidence-interval wrong probe correctly rejected ($NC errors, lean exit $CE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
