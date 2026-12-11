@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -304,6 +304,16 @@ set -e
 NSW=$(grep -c ": error" "$TMP/swprobe.txt" || true)
 [ "$NSW" -ge 4 ] || { cat "$TMP/swprobe.txt"; die "sufficiency probe: expected >=4 errors, got $NSW"; }
 echo "sufficiency wrong probe correctly rejected ($NSW errors, lean exit $SWE)"
+
+echo "== 9x. information-theory probe (wrong Pinsker constant 4 / reversed TV DPI / negative KL / TV > 1 / n^2 KL tensorization must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/InformationTheoryWrongProbe.lean > "$TMP/itprobe.txt" 2>&1
+ITE=$?
+set -e
+[ "$ITE" -ne 0 ] || die "information-theory wrong probe compiled"
+NIT=$(grep -c ": error" "$TMP/itprobe.txt" || true)
+[ "$NIT" -ge 4 ] || { cat "$TMP/itprobe.txt"; die "information-theory probe: expected >=4 errors, got $NIT"; }
+echo "information-theory wrong probe correctly rejected ($NIT errors, lean exit $ITE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
