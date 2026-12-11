@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -204,6 +204,16 @@ set -e
 NC=$(grep -c ": error" "$TMP/ciprobe.txt" || true)
 [ "$NC" -ge 4 ] || { cat "$TMP/ciprobe.txt"; die "confidence-interval probe: expected >=4 errors, got $NC"; }
 echo "confidence-interval wrong probe correctly rejected ($NC errors, lean exit $CE)"
+
+echo "== 9n. decision-theory probe (wrong Bayes action / threshold / negative Brier excess / negative KL must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/DecisionTheoryWrongProbe.lean > "$TMP/dtprobe.txt" 2>&1
+TE2=$?
+set -e
+[ "$TE2" -ne 0 ] || die "decision-theory wrong probe compiled"
+NDT=$(grep -c ": error" "$TMP/dtprobe.txt" || true)
+[ "$NDT" -ge 4 ] || { cat "$TMP/dtprobe.txt"; die "decision-theory probe: expected >=4 errors, got $NDT"; }
+echo "decision-theory wrong probe correctly rejected ($NDT errors, lean exit $TE2)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
