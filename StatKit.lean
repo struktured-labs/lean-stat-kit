@@ -25,3 +25,4 @@ import StatKit.LinearRegression
 import StatKit.CramerRao
 import StatKit.CausalInference
 import StatKit.HypothesisTesting
+import StatKit.KalmanFilter
