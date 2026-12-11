@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -164,6 +164,16 @@ set -e
 NM=$(grep -c ": error" "$TMP/mtprobe.txt" || true)
 [ "$NM" -ge 2 ] || { cat "$TMP/mtprobe.txt"; die "multiple-testing probe: expected >=2 errors, got $NM"; }
 echo "multiple-testing wrong probe correctly rejected ($NM errors, lean exit $ME)"
+
+echo "== 9j. e-values probe (wrong wealth / threshold / alpha must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/EValuesWrongProbe.lean > "$TMP/evprobe.txt" 2>&1
+EE=$?
+set -e
+[ "$EE" -ne 0 ] || die "e-values wrong probe compiled"
+NE=$(grep -c ": error" "$TMP/evprobe.txt" || true)
+[ "$NE" -ge 2 ] || { cat "$TMP/evprobe.txt"; die "e-values probe: expected >=2 errors, got $NE"; }
+echo "e-values wrong probe correctly rejected ($NE errors, lean exit $EE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

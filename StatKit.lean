@@ -16,3 +16,4 @@ import StatKit.MCUncertainty
 import StatKit.MCResampling
 import StatKit.FPPValue
 import StatKit.MultipleTesting
+import StatKit.EValues
