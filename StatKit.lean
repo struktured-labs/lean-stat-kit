@@ -22,3 +22,4 @@ import StatKit.ConfidenceIntervals
 import StatKit.DecisionTheory
 import StatKit.ConformalPrediction
 import StatKit.LinearRegression
+import StatKit.CramerRao

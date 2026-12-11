@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -234,6 +234,16 @@ set -e
 NLR=$(grep -c ": error" "$TMP/lrprobe.txt" || true)
 [ "$NLR" -ge 4 ] || { cat "$TMP/lrprobe.txt"; die "linear-regression probe: expected >=4 errors, got $NLR"; }
 echo "linear-regression wrong probe correctly rejected ($NLR errors, lean exit $LRE)"
+
+echo "== 9q. cramer-rao probe (wrong CRLB direction / Bernoulli Fisher info / CRLB value / Normal Fisher info must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/CramerRaoWrongProbe.lean > "$TMP/crprobe.txt" 2>&1
+CRE=$?
+set -e
+[ "$CRE" -ne 0 ] || die "cramer-rao wrong probe compiled"
+NCR=$(grep -c ": error" "$TMP/crprobe.txt" || true)
+[ "$NCR" -ge 4 ] || { cat "$TMP/crprobe.txt"; die "cramer-rao probe: expected >=4 errors, got $NCR"; }
+echo "cramer-rao wrong probe correctly rejected ($NCR errors, lean exit $CRE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
