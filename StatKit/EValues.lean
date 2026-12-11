@@ -14,6 +14,14 @@ import StatKit.MultipleTesting
   anytime union bound with factor `N+1` (sharp pathwise first-hit telescope replaces the
   union bound by disjoint hits under the same supermartingale hypothesis).
 * Concrete fair-coin vs `p = 3/4` wealth examples at `α = 1/16`.
+* **Sharp factor-1 finite-horizon Ville** for adapted supermartingales
+  (`IsAdaptedSupermartingale`): disjoint first-hit telescope
+  `∑_{k≤N} ∫_{firstHit k} M k + ∫_{notHitUpTo N} M N ≤ ∫ M 0`, hence
+  `c · μ(∃ k ≤ N, M k ≥ c) ≤ ∫ M 0` and the anytime-valid test `μ(∃ k ≤ N, M k ≥ 1/α) ≤ α`.
+* Wealth of mutually independent e-values is an adapted supermartingale for its natural
+  filtration, so `μ(∃ k ≤ N, wealth E k ≥ 1/α) ≤ α` with no `N + 1` loss.
+* Exact e-to-p bridge `eToP` (valid p-value) with Bonferroni / Holm FWER control under
+  arbitrary dependence via `StatKit.MultipleTesting`.
 -/
 
 open MeasureTheory ProbabilityTheory Finset
@@ -254,5 +262,382 @@ theorem example_wealth_below_threshold :
       ENNReal.ofReal 16 := by
   rw [example_wealth_two_heads]
   exact ENNReal.ofReal_lt_ofReal_iff (by norm_num : (0 : ℝ) < 16) |>.2 (by norm_num)
+
+
+/-! ## Sharp factor-1 finite-horizon Ville inequality (first-hit telescope) -/
+
+section SharpVille
+
+omit [MeasurableSpace Ω] in
+/-- Times-`k` hitting set `{c ≤ M k}`. -/
+def hitSet (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (k : ℕ) : Set Ω := {ω | c ≤ M k ω}
+
+omit [MeasurableSpace Ω] in
+/-- First hit at time `k`: hit at `k`, not at any earlier time. -/
+def firstHit (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (k : ℕ) : Set Ω :=
+  hitSet M c k \ ⋃ j < k, hitSet M c j
+
+omit [MeasurableSpace Ω] in
+/-- Not hit at any time `≤ k`. -/
+def notHitUpTo (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (k : ℕ) : Set Ω :=
+  (⋃ j ≤ k, hitSet M c j)ᶜ
+
+omit [MeasurableSpace Ω] in
+theorem firstHit_zero (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) : firstHit M c 0 = hitSet M c 0 := by
+  ext ω; simp [firstHit]
+
+omit [MeasurableSpace Ω] in
+theorem notHitUpTo_zero (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) :
+    notHitUpTo M c 0 = (hitSet M c 0)ᶜ := by
+  ext ω; simp [notHitUpTo]
+
+omit [MeasurableSpace Ω] in
+theorem firstHit_succ (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (N : ℕ) :
+    firstHit M c (N + 1) = notHitUpTo M c N ∩ hitSet M c (N + 1) := by
+  ext ω
+  simp only [firstHit, notHitUpTo, Set.mem_sdiff, Set.mem_inter_iff, Set.mem_compl_iff,
+    Set.mem_iUnion, exists_prop, not_exists, not_and]
+  constructor
+  · rintro ⟨h1, h2⟩; exact ⟨fun j hj => h2 j (by omega), h1⟩
+  · rintro ⟨h2, h1⟩; exact ⟨h1, fun j hj => h2 j (by omega)⟩
+
+omit [MeasurableSpace Ω] in
+theorem notHitUpTo_succ (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (N : ℕ) :
+    notHitUpTo M c (N + 1) = notHitUpTo M c N \ hitSet M c (N + 1) := by
+  ext ω
+  simp only [notHitUpTo, Set.mem_sdiff, Set.mem_compl_iff, Set.mem_iUnion, exists_prop,
+    not_exists, not_and]
+  constructor
+  · intro h; exact ⟨fun j hj => h j (by omega), h (N + 1) le_rfl⟩
+  · rintro ⟨h1, h2⟩ j hj
+    rcases Nat.lt_or_ge j (N + 1) with hlt | hge
+    · exact h1 j (by omega)
+    · have hj' : j = N + 1 := by omega
+      subst hj'; exact h2
+
+omit [MeasurableSpace Ω] in
+/-- Every path that hits by time `N` has a (unique) first hit at some `k ≤ N`. -/
+theorem iUnion_hitSet_subset_firstHit (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) (N : ℕ) :
+    (⋃ k ≤ N, hitSet M c k) ⊆ ⋃ k ∈ range (N + 1), firstHit M c k := by
+  classical
+  intro ω hω
+  simp only [Set.mem_iUnion, exists_prop] at hω
+  obtain ⟨k, hk, hωk⟩ := hω
+  have hex : ∃ j, ω ∈ hitSet M c j := ⟨k, hωk⟩
+  have hjk : Nat.find hex ≤ k := Nat.find_min' hex hωk
+  simp only [Set.mem_iUnion, exists_prop, mem_range]
+  refine ⟨Nat.find hex, by omega, ?_⟩
+  simp only [firstHit, Set.mem_sdiff, Set.mem_iUnion, exists_prop, not_exists, not_and]
+  exact ⟨Nat.find_spec hex, fun j hj hωj => Nat.find_min hex hj hωj⟩
+
+omit [MeasurableSpace Ω] in
+theorem firstHit_pairwiseDisjoint (M : ℕ → Ω → ℝ≥0∞) (c : ℝ≥0∞) {j k : ℕ} (hjk : j ≠ k) :
+    Disjoint (firstHit M c j) (firstHit M c k) := by
+  rw [Set.disjoint_left]
+  intro ω hj hk
+  rcases Nat.lt_or_gt_of_ne hjk with h | h
+  · exact hk.2 (Set.mem_biUnion h hj.1)
+  · exact hj.2 (Set.mem_biUnion h hk.1)
+
+/-- Adapted nonnegative supermartingale w.r.t. a filtration `ℱ` (set-integral form). -/
+structure IsAdaptedSupermartingale (μ : Measure Ω) (ℱ : ℕ → MeasurableSpace Ω)
+    (M : ℕ → Ω → ℝ≥0∞) : Prop where
+  le : ∀ k, ℱ k ≤ ‹MeasurableSpace Ω›
+  mono : Monotone ℱ
+  adapted : ∀ k, Measurable[ℱ k] (M k)
+  step : ∀ k (B : Set Ω), MeasurableSet[ℱ k] B →
+    ∫⁻ ω in B, M (k + 1) ω ∂μ ≤ ∫⁻ ω in B, M k ω ∂μ
+
+namespace IsAdaptedSupermartingale
+
+variable {μ : Measure Ω} {ℱ : ℕ → MeasurableSpace Ω} {M : ℕ → Ω → ℝ≥0∞}
+
+theorem measurable (h : IsAdaptedSupermartingale μ ℱ M) (k : ℕ) : Measurable (M k) :=
+  (h.adapted k).mono (h.le k) le_rfl
+
+theorem hitSet_measurableSet_filtration (h : IsAdaptedSupermartingale μ ℱ M) (c : ℝ≥0∞)
+    {j k : ℕ} (hjk : j ≤ k) : MeasurableSet[ℱ k] (hitSet M c j) :=
+  h.mono hjk _ (h.adapted j measurableSet_Ici)
+
+theorem notHitUpTo_measurableSet_filtration (h : IsAdaptedSupermartingale μ ℱ M) (c : ℝ≥0∞)
+    (k : ℕ) : MeasurableSet[ℱ k] (notHitUpTo M c k) := by
+  unfold notHitUpTo
+  exact (MeasurableSet.iUnion fun (j : ℕ) => MeasurableSet.iUnion fun (hj : j ≤ k) =>
+    h.hitSet_measurableSet_filtration c hj).compl
+
+theorem hitSet_measurableSet (h : IsAdaptedSupermartingale μ ℱ M) (c : ℝ≥0∞) (k : ℕ) :
+    MeasurableSet (hitSet M c k) :=
+  h.le k _ (h.hitSet_measurableSet_filtration c le_rfl)
+
+/-- First-hit telescope: for every horizon `N`,
+`∑_{k≤N} ∫_{firstHit k} M k + ∫_{notHitUpTo N} M N ≤ ∫ M 0`. -/
+theorem telescope (h : IsAdaptedSupermartingale μ ℱ M) (c : ℝ≥0∞) (N : ℕ) :
+    ∑ k ∈ range (N + 1), ∫⁻ ω in firstHit M c k, M k ω ∂μ +
+        ∫⁻ ω in notHitUpTo M c N, M N ω ∂μ ≤ ∫⁻ ω, M 0 ω ∂μ := by
+  induction N with
+  | zero =>
+    rw [sum_range_one, firstHit_zero, notHitUpTo_zero,
+      lintegral_add_compl _ (h.hitSet_measurableSet c 0)]
+  | succ N ih =>
+    have hsplit :
+        ∫⁻ ω in firstHit M c (N + 1), M (N + 1) ω ∂μ +
+            ∫⁻ ω in notHitUpTo M c (N + 1), M (N + 1) ω ∂μ =
+          ∫⁻ ω in notHitUpTo M c N, M (N + 1) ω ∂μ := by
+      rw [firstHit_succ, notHitUpTo_succ]
+      exact lintegral_inter_add_sdiff _ _ (h.hitSet_measurableSet c (N + 1))
+    have hstep := h.step N _ (h.notHitUpTo_measurableSet_filtration c N)
+    calc
+      ∑ k ∈ range (N + 1 + 1), ∫⁻ ω in firstHit M c k, M k ω ∂μ +
+            ∫⁻ ω in notHitUpTo M c (N + 1), M (N + 1) ω ∂μ
+          = ∑ k ∈ range (N + 1), ∫⁻ ω in firstHit M c k, M k ω ∂μ +
+              ∫⁻ ω in notHitUpTo M c N, M (N + 1) ω ∂μ := by
+            rw [sum_range_succ, add_assoc, hsplit]
+      _ ≤ ∑ k ∈ range (N + 1), ∫⁻ ω in firstHit M c k, M k ω ∂μ +
+              ∫⁻ ω in notHitUpTo M c N, M N ω ∂μ := by gcongr
+      _ ≤ ∫⁻ ω, M 0 ω ∂μ := ih
+
+/-- **Sharp (factor-1) finite-horizon Ville inequality**:
+`c · μ(∃ k ≤ N, M k ≥ c) ≤ ∫ M 0`. No `N + 1` union-bound loss. -/
+theorem ville_sharp (h : IsAdaptedSupermartingale μ ℱ M) (c : ℝ≥0∞) (N : ℕ) :
+    c * μ (⋃ k ≤ N, {ω | c ≤ M k ω}) ≤ ∫⁻ ω, M 0 ω ∂μ := by
+  have hfirst : ∀ k, c * μ (firstHit M c k) ≤ ∫⁻ ω in firstHit M c k, M k ω ∂μ := by
+    intro k
+    rw [← setLIntegral_const]
+    exact setLIntegral_mono (h.measurable k) fun ω hω => hω.1
+  calc
+    c * μ (⋃ k ≤ N, {ω | c ≤ M k ω})
+        = c * μ (⋃ k ≤ N, hitSet M c k) := rfl
+    _ ≤ c * μ (⋃ k ∈ range (N + 1), firstHit M c k) :=
+          mul_le_mul_right (measure_mono (iUnion_hitSet_subset_firstHit M c N)) _
+    _ ≤ c * ∑ k ∈ range (N + 1), μ (firstHit M c k) :=
+          mul_le_mul_right (measure_biUnion_finset_le _ _) _
+    _ = ∑ k ∈ range (N + 1), c * μ (firstHit M c k) := by rw [Finset.mul_sum]
+    _ ≤ ∑ k ∈ range (N + 1), ∫⁻ ω in firstHit M c k, M k ω ∂μ :=
+          sum_le_sum fun k _ => hfirst k
+    _ ≤ ∑ k ∈ range (N + 1), ∫⁻ ω in firstHit M c k, M k ω ∂μ +
+          ∫⁻ ω in notHitUpTo M c N, M N ω ∂μ := le_self_add
+    _ ≤ ∫⁻ ω, M 0 ω ∂μ := h.telescope c N
+
+/-- **Anytime-valid sequential test** (factor 1): if `∫ M 0 ≤ 1`, then
+`μ(∃ k ≤ N, M k ≥ 1/α) ≤ α`. -/
+theorem anytime_valid (h : IsAdaptedSupermartingale μ ℱ M) (h0 : ∫⁻ ω, M 0 ω ∂μ ≤ 1)
+    (N : ℕ) {α : ℝ} (hα0 : 0 < α) (_hα1 : α ≤ 1) :
+    μ {ω | ∃ k ≤ N, ENNReal.ofReal (1 / α) ≤ M k ω} ≤ ENNReal.ofReal α := by
+  set c := ENNReal.ofReal (1 / α) with hc
+  have hset : {ω | ∃ k ≤ N, c ≤ M k ω} = ⋃ k ≤ N, {ω | c ≤ M k ω} := by
+    ext ω; simp
+  have hmain : c * μ {ω | ∃ k ≤ N, c ≤ M k ω} ≤ 1 := by
+    rw [hset]; exact (h.ville_sharp c N).trans h0
+  have hinv : c⁻¹ = ENNReal.ofReal α := by
+    rw [hc, ← ENNReal.ofReal_inv_of_pos (one_div_pos.mpr hα0), one_div, inv_inv]
+  rw [← hinv]
+  exact ENNReal.le_inv_iff_mul_le.mpr (by rw [mul_comm]; exact hmain)
+
+end IsAdaptedSupermartingale
+
+/-! ### Wealth of independent e-values is an adapted supermartingale -/
+
+/-- Natural filtration of the first `n` e-values. -/
+@[instance_reducible]
+def wealthFiltration (E : ℕ → Ω → ℝ≥0∞) (n : ℕ) : MeasurableSpace Ω :=
+  ⨆ i ∈ range n, MeasurableSpace.comap (E i) inferInstance
+
+theorem wealthFiltration_le {E : ℕ → Ω → ℝ≥0∞} (hE : ∀ i, Measurable (E i)) (n : ℕ) :
+    wealthFiltration E n ≤ ‹MeasurableSpace Ω› :=
+  iSup₂_le fun i _ => (hE i).comap_le
+
+omit [MeasurableSpace Ω] in
+theorem wealthFiltration_mono (E : ℕ → Ω → ℝ≥0∞) :
+    Monotone (wealthFiltration E) := fun _ b hab =>
+  iSup₂_le fun i hi =>
+    le_iSup₂_of_le (f := fun i (_ : i ∈ range b) => MeasurableSpace.comap (E i) inferInstance)
+      i (mem_range.2 (lt_of_lt_of_le (mem_range.1 hi) hab)) le_rfl
+
+omit [MeasurableSpace Ω] in
+theorem comap_le_wealthFiltration (E : ℕ → Ω → ℝ≥0∞) {i n : ℕ} (hi : i < n) :
+    MeasurableSpace.comap (E i) inferInstance ≤ wealthFiltration E n :=
+  le_iSup₂_of_le (f := fun i (_ : i ∈ range n) => MeasurableSpace.comap (E i) inferInstance)
+    i (mem_range.2 hi) le_rfl
+
+omit [MeasurableSpace Ω] in
+theorem wealth_adapted (E : ℕ → Ω → ℝ≥0∞) :
+    ∀ n, Measurable[wealthFiltration E n] (wealth E n)
+  | 0 => @measurable_const _ _ _ (wealthFiltration E 0) _
+  | n + 1 => by
+    have h1 : Measurable[wealthFiltration E (n + 1)] (wealth E n) :=
+      (wealth_adapted E n).mono (wealthFiltration_mono E (Nat.le_succ n)) le_rfl
+    have h2 : Measurable[wealthFiltration E (n + 1)] (E n) :=
+      (comap_measurable (E n)).mono (comap_le_wealthFiltration E (Nat.lt_succ_self n)) le_rfl
+    exact h1.mul h2
+
+/-- `E n` is independent of the past `ℱ n` under mutual independence. -/
+theorem indep_wealthFiltration {μ : Measure Ω} {E : ℕ → Ω → ℝ≥0∞}
+    (hE : ∀ i, Measurable (E i)) (hind : iIndepFun E μ) (n : ℕ) :
+    Indep (wealthFiltration E n) (MeasurableSpace.comap (E n) inferInstance) μ := by
+  have hiind : iIndep (fun i => MeasurableSpace.comap (E i) inferInstance) μ :=
+    by rwa [iIndepFun_iff_iIndep] at hind
+  have h := indep_iSup_of_disjoint (fun i => (hE i).comap_le) hiind
+    (S := (↑(range n) : Set ℕ)) (T := {n}) (by
+      rw [Set.disjoint_singleton_right]; simp)
+  refine indep_of_indep_of_le_right ?_ (le_iSup₂_of_le
+    (f := fun i (_ : i ∈ ({n} : Set ℕ)) => MeasurableSpace.comap (E i) inferInstance)
+    n rfl le_rfl)
+  simpa [wealthFiltration] using h
+
+/-- **Wealth of independent e-values is an adapted nonnegative supermartingale.** -/
+theorem wealth_isAdaptedSupermartingale {μ : Measure Ω} {E : ℕ → Ω → ℝ≥0∞}
+    (hE : ∀ i, IsEValue μ (E i)) (hind : iIndepFun E μ) :
+    IsAdaptedSupermartingale μ (wealthFiltration E) (wealth E) where
+  le := wealthFiltration_le fun i => (hE i).measurable
+  mono := wealthFiltration_mono E
+  adapted := wealth_adapted E
+  step := by
+    intro n B hB
+    have hmeas : ∀ i, Measurable (E i) := fun i => (hE i).measurable
+    have hBm : MeasurableSet B := wealthFiltration_le hmeas n B hB
+    have hf : Measurable[wealthFiltration E n] (B.indicator (wealth E n)) :=
+      (wealth_adapted E n).indicator hB
+    have hprod := lintegral_mul_eq_lintegral_mul_lintegral_of_independent_measurableSpace
+      (wealthFiltration_le hmeas n) (hmeas n).comap_le (indep_wealthFiltration hmeas hind n)
+      hf (comap_measurable (E n))
+    have hL : ∫⁻ ω in B, wealth E (n + 1) ω ∂μ =
+        ∫⁻ ω, B.indicator (wealth E n) ω * E n ω ∂μ := by
+      rw [← lintegral_indicator hBm]
+      congr 1; funext ω
+      by_cases hω : ω ∈ B
+      · simp [Set.indicator_of_mem hω, wealth]
+      · simp [Set.indicator_of_notMem hω]
+    rw [hL, hprod, lintegral_indicator hBm]
+    exact mul_le_of_le_one_right' (hE n).lintegral_le
+
+/-- **Unconditional anytime-valid sequential test for independent e-values** (factor 1):
+`μ(∃ k ≤ N, wealth E k ≥ 1/α) ≤ α`. -/
+theorem anytime_valid_wealth {μ : Measure Ω} [IsProbabilityMeasure μ] {E : ℕ → Ω → ℝ≥0∞}
+    (hE : ∀ i, IsEValue μ (E i)) (hind : iIndepFun E μ) (N : ℕ) {α : ℝ}
+    (hα0 : 0 < α) (hα1 : α ≤ 1) :
+    μ {ω | ∃ k ≤ N, ENNReal.ofReal (1 / α) ≤ wealth E k ω} ≤ ENNReal.ofReal α :=
+  (wealth_isAdaptedSupermartingale hE hind).anytime_valid
+    (by simp [wealth, lintegral_const, measure_univ]) N hα0 hα1
+
+end SharpVille
+
+/-! ## Exact e-to-p bridge to `StatKit.MultipleTesting` -/
+
+section EToP
+
+open StatKit.MultipleTesting
+
+omit [MeasurableSpace Ω] in
+/-- e-to-p calibrator `p = min 1 (1/E)`, with `E = 0 ↦ 1` and `E = ∞ ↦ 0`. -/
+noncomputable def eToP (E : Ω → ℝ≥0∞) (ω : Ω) : ℝ :=
+  if E ω = 0 then 1 else min 1 (E ω)⁻¹.toReal
+
+omit [MeasurableSpace Ω] in
+theorem eToP_nonneg (E : Ω → ℝ≥0∞) (ω : Ω) : 0 ≤ eToP E ω := by
+  unfold eToP; split_ifs
+  · exact zero_le_one
+  · exact le_min zero_le_one ENNReal.toReal_nonneg
+
+omit [MeasurableSpace Ω] in
+theorem eToP_le_one (E : Ω → ℝ≥0∞) (ω : Ω) : eToP E ω ≤ 1 := by
+  unfold eToP; split_ifs
+  · exact le_rfl
+  · exact min_le_left _ _
+
+omit [MeasurableSpace Ω] in
+theorem eToP_top {E : Ω → ℝ≥0∞} {ω : Ω} (h : E ω = ∞) : eToP E ω = 0 := by
+  simp [eToP, h]
+
+omit [MeasurableSpace Ω] in
+theorem eToP_zero {E : Ω → ℝ≥0∞} {ω : Ω} (h : E ω = 0) : eToP E ω = 1 := by
+  simp [eToP, h]
+
+omit [MeasurableSpace Ω] in
+theorem eToP_of_pos_of_lt_top {E : Ω → ℝ≥0∞} {ω : Ω} (h0 : E ω ≠ 0) (_htop : E ω ≠ ∞) :
+    eToP E ω = min 1 (1 / (E ω).toReal) := by
+  simp [eToP, h0, ENNReal.toReal_inv, one_div]
+
+omit [MeasurableSpace Ω] in
+theorem eToP_le_imp {E : Ω → ℝ≥0∞} {ω : Ω} {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1)
+    (h : eToP E ω ≤ t) : ENNReal.ofReal (1 / t) ≤ E ω := by
+  unfold eToP at h
+  split_ifs at h with h0
+  · linarith
+  · have hx : (E ω)⁻¹.toReal ≤ t := by
+      rcases min_le_iff.mp h with h1 | h1
+      · linarith
+      · exact h1
+    by_cases htop : E ω = ∞
+    · rw [htop]; exact le_top
+    · have hpos : 0 < (E ω).toReal := ENNReal.toReal_pos h0 htop
+      rw [ENNReal.toReal_inv] at hx
+      apply ENNReal.ofReal_le_of_le_toReal
+      rw [one_div]
+      exact (inv_le_comm₀ hpos ht0).mp hx
+
+omit [MeasurableSpace Ω] in
+theorem eToP_nonpos_imp {E : Ω → ℝ≥0∞} {ω : Ω} (h : eToP E ω ≤ 0) : E ω = ∞ := by
+  unfold eToP at h
+  split_ifs at h with h0
+  · linarith
+  · have hx : (E ω)⁻¹.toReal ≤ 0 := by
+      rcases min_le_iff.mp h with h1 | h1
+      · linarith
+      · exact h1
+    have hx0 : (E ω)⁻¹.toReal = 0 := le_antisymm hx ENNReal.toReal_nonneg
+    rcases (ENNReal.toReal_eq_zero_iff _).mp hx0 with h1 | h1
+    · exact ENNReal.inv_eq_zero.mp h1
+    · exact absurd (ENNReal.inv_eq_top.mp h1) h0
+
+/-- **e-to-p**: the calibrated `eToP E` of an e-value is a valid (super-uniform) p-value. -/
+theorem eToP_isValidPValue {μ : Measure Ω} [IsProbabilityMeasure μ] {E : Ω → ℝ≥0∞}
+    (hE : IsEValue μ E) : IsValidPValue μ (eToP E) := by
+  intro t ht0 ht1
+  rcases ht0.lt_or_eq with htpos | rfl
+  · rcases ht1.lt_or_eq with htlt | rfl
+    · calc
+        μ {ω | eToP E ω ≤ t} ≤ μ {ω | ENNReal.ofReal (1 / t) ≤ E ω} :=
+          measure_mono fun ω hω => eToP_le_imp htpos htlt hω
+        _ ≤ ENNReal.ofReal t := e_markov hE htpos ht1
+    · calc
+        μ {ω | eToP E ω ≤ 1} ≤ μ Set.univ := measure_mono (Set.subset_univ _)
+        _ = ENNReal.ofReal 1 := by rw [measure_univ, ENNReal.ofReal_one]
+  · have h0 : μ {ω | E ω = ∞} = 0 :=
+      measure_eq_top_of_lintegral_ne_top hE.measurable.aemeasurable
+        (ne_top_of_le_ne_top ENNReal.one_ne_top hE.lintegral_le)
+    calc
+      μ {ω | eToP E ω ≤ 0} ≤ μ {ω | E ω = ∞} := measure_mono fun ω hω => eToP_nonpos_imp hω
+      _ = 0 := h0
+      _ ≤ _ := by simp
+
+/-- **Bonferroni on calibrated e-values**: FWER ≤ α under arbitrary dependence. -/
+theorem bonferroni_eToP_fwer_le {μ : Measure Ω} [IsProbabilityMeasure μ] {m : ℕ}
+    (E : Fin m → Ω → ℝ≥0∞) (H₀ : Finset (Fin m)) (hE : ∀ i ∈ H₀, IsEValue μ (E i))
+    {α : ℝ} (hα0 : 0 ≤ α) (hα1 : α ≤ 1) (hm : 0 < m) :
+    FWER μ H₀ (fun ω => bonfSet α (fun i => eToP (E i) ω)) ≤ ENNReal.ofReal α :=
+  bonferroni_fwer_le α (fun i => eToP (E i)) H₀ hα0 hα1 hm
+    fun i hi => eToP_isValidPValue (hE i hi)
+
+/-- **Holm on calibrated e-values**: FWER ≤ α under arbitrary dependence. -/
+theorem holm_eToP_fwer_le {μ : Measure Ω} [IsProbabilityMeasure μ] {m : ℕ}
+    (E : Fin m → Ω → ℝ≥0∞) (H₀ : Finset (Fin m)) (hE : ∀ i ∈ H₀, IsEValue μ (E i))
+    {α : ℝ} (hα0 : 0 ≤ α) (hα1 : α ≤ 1) :
+    FWER μ H₀ (fun ω => holmSet α (fun i => eToP (E i) ω)) ≤ ENNReal.ofReal α :=
+  holm_fwer_le α (fun i => eToP (E i)) H₀ hα0 hα1
+    fun i hi => eToP_isValidPValue (hE i hi)
+
+omit [MeasurableSpace Ω] in
+/-- Concrete: e-value `16` calibrates to p-value `1/16`. -/
+theorem example_eToP_16 : eToP (fun _ : Unit => (16 : ℝ≥0∞)) () = 1 / 16 := by
+  rw [eToP_of_pos_of_lt_top (by norm_num) (by simp)]
+  norm_num
+
+omit [MeasurableSpace Ω] in
+/-- Concrete: e-value `1/2` calibrates to p-value `1` (capped). -/
+theorem example_eToP_half : eToP (fun _ : Unit => (2⁻¹ : ℝ≥0∞)) () = 1 := by
+  rw [eToP_of_pos_of_lt_top (by simp) (by simp)]
+  norm_num
+
+end EToP
 
 end StatKit.EValues

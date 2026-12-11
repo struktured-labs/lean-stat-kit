@@ -175,6 +175,16 @@ NE=$(grep -c ": error" "$TMP/evprobe.txt" || true)
 [ "$NE" -ge 2 ] || { cat "$TMP/evprobe.txt"; die "e-values probe: expected >=2 errors, got $NE"; }
 echo "e-values wrong probe correctly rejected ($NE errors, lean exit $EE)"
 
+echo "== 9k. sharp-Ville / e-to-p probe (wrong calibration / factor must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/EValuesVilleWrongProbe.lean > "$TMP/vlprobe.txt" 2>&1
+VE=$?
+set -e
+[ "$VE" -ne 0 ] || die "sharp-Ville wrong probe compiled"
+NV=$(grep -c ": error" "$TMP/vlprobe.txt" || true)
+[ "$NV" -ge 4 ] || { cat "$TMP/vlprobe.txt"; die "sharp-Ville probe: expected >=4 errors, got $NV"; }
+echo "sharp-Ville / e-to-p wrong probe correctly rejected ($NV errors, lean exit $VE)"
+
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
   s=$(date +%s)
