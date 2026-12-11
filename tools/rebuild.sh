@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -294,6 +294,16 @@ set -e
 NFS=$(grep -c ": error" "$TMP/fsprobe.txt" || true)
 [ "$NFS" -ge 4 ] || { cat "$TMP/fsprobe.txt"; die "financial-stats probe: expected >=4 errors, got $NFS"; }
 echo "financial-stats wrong probe correctly rejected ($NFS errors, lean exit $FSE)"
+
+echo "== 9w. sufficiency probe (wrong Rao-Blackwell direction / single-beats-mean / x0 factorization / Poisson factor / UMVUE variance must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/SufficiencyWrongProbe.lean > "$TMP/swprobe.txt" 2>&1
+SWE=$?
+set -e
+[ "$SWE" -ne 0 ] || die "sufficiency wrong probe compiled"
+NSW=$(grep -c ": error" "$TMP/swprobe.txt" || true)
+[ "$NSW" -ge 4 ] || { cat "$TMP/swprobe.txt"; die "sufficiency probe: expected >=4 errors, got $NSW"; }
+echo "sufficiency wrong probe correctly rejected ($NSW errors, lean exit $SWE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

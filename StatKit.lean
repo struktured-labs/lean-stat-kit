@@ -28,3 +28,4 @@ import StatKit.HypothesisTesting
 import StatKit.KalmanFilter
 import StatKit.Concentration
 import StatKit.FinancialStats
+import StatKit.Sufficiency
