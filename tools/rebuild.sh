@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -214,6 +214,16 @@ set -e
 NDT=$(grep -c ": error" "$TMP/dtprobe.txt" || true)
 [ "$NDT" -ge 4 ] || { cat "$TMP/dtprobe.txt"; die "decision-theory probe: expected >=4 errors, got $NDT"; }
 echo "decision-theory wrong probe correctly rejected ($NDT errors, lean exit $TE2)"
+
+echo "== 9o. conformal-prediction probe (wrong quantile index / FP inflation / no-ties coverage / order statistic must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ConformalPredictionWrongProbe.lean > "$TMP/cpprobe.txt" 2>&1
+CPE=$?
+set -e
+[ "$CPE" -ne 0 ] || die "conformal-prediction wrong probe compiled"
+NCP=$(grep -c ": error" "$TMP/cpprobe.txt" || true)
+[ "$NCP" -ge 4 ] || { cat "$TMP/cpprobe.txt"; die "conformal-prediction probe: expected >=4 errors, got $NCP"; }
+echo "conformal-prediction wrong probe correctly rejected ($NCP errors, lean exit $CPE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

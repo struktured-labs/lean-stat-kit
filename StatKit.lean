@@ -20,3 +20,4 @@ import StatKit.EValues
 import StatKit.ImportanceSampling
 import StatKit.ConfidenceIntervals
 import StatKit.DecisionTheory
+import StatKit.ConformalPrediction
