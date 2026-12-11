@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -274,6 +274,16 @@ set -e
 NKF=$(grep -c ": error" "$TMP/kfprobe.txt" || true)
 [ "$NKF" -ge 5 ] || { cat "$TMP/kfprobe.txt"; die "KalmanFilterWrongProbe: expected >=5 errors, got $NKF"; }
 echo "KalmanFilterWrongProbe correctly rejected ($NKF errors, lean exit $KFE)"
+
+echo "== 9u. concentration probe (wrong Cantelli/Bernstein denominators, Cantelli >= Chebyshev, Bernstein weaker than Hoeffding must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ConcentrationWrongProbe.lean > "$TMP/ccprobe.txt" 2>&1
+CCE=$?
+set -e
+[ "$CCE" -ne 0 ] || die "concentration wrong probe compiled"
+NCC=$(grep -c ": error" "$TMP/ccprobe.txt" || true)
+[ "$NCC" -ge 4 ] || { cat "$TMP/ccprobe.txt"; die "concentration probe: expected >=4 errors, got $NCC"; }
+echo "concentration wrong probe correctly rejected ($NCC errors, lean exit $CCE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

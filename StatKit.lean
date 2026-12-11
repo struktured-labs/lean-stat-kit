@@ -26,3 +26,4 @@ import StatKit.CramerRao
 import StatKit.CausalInference
 import StatKit.HypothesisTesting
 import StatKit.KalmanFilter
+import StatKit.Concentration
