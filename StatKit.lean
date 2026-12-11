@@ -35,3 +35,4 @@ import StatKit.EMAlgorithm
 import StatKit.Bandits
 import StatKit.EmpiricalCDF
 import StatKit.Bootstrap
+import StatKit.SurvivalAnalysis

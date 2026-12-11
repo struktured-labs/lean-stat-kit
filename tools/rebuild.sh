@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -364,6 +364,16 @@ set -e
 NBS=$(grep -c ": error" "$TMP/bsprobe.txt" || true)
 [ "$NBS" -ge 4 ] || { cat "$TMP/bsprobe.txt"; die "bootstrap probe: expected >=4 errors, got $NBS"; }
 echo "bootstrap wrong probe correctly rejected ($NBS errors, lean exit $BSE)"
+
+echo "== 10d. survival-analysis probe (FH <= KM on cohort / Greenwood = 1/10 / log-rank O-E swap-invariant / hypergeometric var > d/4 / KM increasing must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/SurvivalAnalysisWrongProbe.lean > "$TMP/svprobe.txt" 2>&1
+SVE=$?
+set -e
+[ "$SVE" -ne 0 ] || die "survival-analysis wrong probe compiled"
+NSV=$(grep -c ": error" "$TMP/svprobe.txt" || true)
+[ "$NSV" -ge 4 ] || { cat "$TMP/svprobe.txt"; die "survival-analysis probe: expected >=4 errors, got $NSV"; }
+echo "survival-analysis wrong probe correctly rejected ($NSV errors, lean exit $SVE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
