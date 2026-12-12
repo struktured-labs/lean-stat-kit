@@ -70,3 +70,4 @@ import StatKit.QueueingTheory
 import StatKit.SpatialStatistics
 import StatKit.StateSpaceAndKalman
 import StatKit.ExperimentalDesign
+import StatKit.SurveySampling
