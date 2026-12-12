@@ -47,3 +47,4 @@ import StatKit.TimeSeries
 import StatKit.StochasticApproximation
 import StatKit.KernelMethods
 import StatKit.OptimalTransport
+import StatKit.DifferentialPrivacy
