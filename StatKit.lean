@@ -49,3 +49,4 @@ import StatKit.KernelMethods
 import StatKit.OptimalTransport
 import StatKit.DifferentialPrivacy
 import StatKit.SequentialTesting
+import StatKit.StatisticalLearning
