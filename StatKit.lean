@@ -45,3 +45,4 @@ import StatKit.ANOVA
 import StatKit.ContingencyTables
 import StatKit.TimeSeries
 import StatKit.StochasticApproximation
+import StatKit.KernelMethods

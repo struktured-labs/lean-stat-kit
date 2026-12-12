@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -464,6 +464,16 @@ set -e
 NSA=$(grep -c ": error" "$TMP/saprobe.txt" || true)
 [ "$NSA" -ge 5 ] || { cat "$TMP/saprobe.txt"; die "StochasticApproximationWrongProbe: expected >=5 errors, got $NSA"; }
 echo "StochasticApproximationWrongProbe correctly rejected ($NSA errors, lean exit $SAE)"
+
+echo "== 10n. kernel-methods probe (mmdSq = 4 / mmdSq < 0 / kernelDistSq < 0 / krrObj decreases with w_perp / 3^2 > 25 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/KernelMethodsWrongProbe.lean > "$TMP/kmprobe.txt" 2>&1
+KME=$?
+set -e
+[ "$KME" -ne 0 ] || die "KernelMethodsWrongProbe compiled"
+NKM=$(grep -c ": error" "$TMP/kmprobe.txt" || true)
+[ "$NKM" -ge 5 ] || { cat "$TMP/kmprobe.txt"; die "KernelMethodsWrongProbe: expected >=5 errors, got $NKM"; }
+echo "KernelMethodsWrongProbe correctly rejected ($NKM errors, lean exit $KME)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
