@@ -69,3 +69,4 @@ import StatKit.ExtremeValueTheory
 import StatKit.QueueingTheory
 import StatKit.SpatialStatistics
 import StatKit.StateSpaceAndKalman
+import StatKit.ExperimentalDesign
