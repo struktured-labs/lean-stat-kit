@@ -67,3 +67,4 @@ import StatKit.BayesianNonparametrics
 import StatKit.AsymptoticsAndDeltaMethod
 import StatKit.ExtremeValueTheory
 import StatKit.QueueingTheory
+import StatKit.SpatialStatistics
