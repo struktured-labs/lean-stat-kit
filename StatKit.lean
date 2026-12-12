@@ -55,3 +55,4 @@ import StatKit.ScoringRules
 import StatKit.GraphicalModels
 import StatKit.VariationalInference
 import StatKit.PCAAndLowRank
+import StatKit.HighDimStats
