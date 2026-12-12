@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit/PCAAndLowRank StatKit/HighDimStats StatKit/NonparametricEstimation StatKit/RandomMatrix StatKit/ConvexOptimization StatKit/RobustStatistics StatKit/CopulasAndDependence StatKit/EmpiricalBayes StatKit/PointProcesses StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit/PCAAndLowRank StatKit/HighDimStats StatKit/NonparametricEstimation StatKit/RandomMatrix StatKit/ConvexOptimization StatKit/RobustStatistics StatKit/CopulasAndDependence StatKit/EmpiricalBayes StatKit/PointProcesses StatKit/BayesianNonparametrics StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -644,6 +644,16 @@ set -e
 NPP=$(grep -c ": error" "$TMP/ppprobe.txt" || true)
 [ "$NPP" -ge 5 ] || { cat "$TMP/ppprobe.txt"; die "PointProcessesWrongProbe: expected >=5 errors, got $NPP"; }
 echo "PointProcessesWrongProbe correctly rejected ($NPP errors, lean exit $PPE)"
+
+echo "== 11f. bayesian-nonparametrics probe (posterior base 3/4 / posterior var 7/100 / DP var 1/8 at alpha 2 / E[K_3] = 2 / tie 1/2 at alpha 2 / Ewens {2,1} = 1/3 / GEM remainder 1/4 / Herfindahl 1/2 at alpha 2 / PY tie 1/2 / PY new-table 1/4 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/BayesianNonparametricsWrongProbe.lean > "$TMP/bnpprobe.txt" 2>&1
+BNPE=$?
+set -e
+[ "$BNPE" -ne 0 ] || die "BayesianNonparametricsWrongProbe compiled"
+NBNP=$(grep -c ": error" "$TMP/bnpprobe.txt" || true)
+[ "$NBNP" -ge 5 ] || { cat "$TMP/bnpprobe.txt"; die "BayesianNonparametricsWrongProbe: expected >=5 errors, got $NBNP"; }
+echo "BayesianNonparametricsWrongProbe correctly rejected ($NBNP errors, lean exit $BNPE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
