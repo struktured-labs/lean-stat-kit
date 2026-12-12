@@ -73,3 +73,4 @@ import StatKit.ExperimentalDesign
 import StatKit.SurveySampling
 import StatKit.ReliabilityAndLifeTesting
 import StatKit.SequentialAndSPRT
+import StatKit.MetaAnalysis
