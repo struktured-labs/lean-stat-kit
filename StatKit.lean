@@ -51,3 +51,4 @@ import StatKit.DifferentialPrivacy
 import StatKit.SequentialTesting
 import StatKit.StatisticalLearning
 import StatKit.OnlineLearning
+import StatKit.ScoringRules
