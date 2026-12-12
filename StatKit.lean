@@ -57,3 +57,4 @@ import StatKit.VariationalInference
 import StatKit.PCAAndLowRank
 import StatKit.HighDimStats
 import StatKit.NonparametricEstimation
+import StatKit.RandomMatrix
