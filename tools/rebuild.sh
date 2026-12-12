@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit/PCAAndLowRank StatKit/HighDimStats StatKit/NonparametricEstimation StatKit/RandomMatrix StatKit/ConvexOptimization StatKit/RobustStatistics StatKit/CopulasAndDependence StatKit/EmpiricalBayes StatKit/PointProcesses StatKit/BayesianNonparametrics StatKit/AsymptoticsAndDeltaMethod StatKit/ExtremeValueTheory StatKit/QueueingTheory StatKit/SpatialStatistics StatKit/StateSpaceAndKalman StatKit/ExperimentalDesign StatKit/SurveySampling StatKit/ReliabilityAndLifeTesting StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit/PCAAndLowRank StatKit/HighDimStats StatKit/NonparametricEstimation StatKit/RandomMatrix StatKit/ConvexOptimization StatKit/RobustStatistics StatKit/CopulasAndDependence StatKit/EmpiricalBayes StatKit/PointProcesses StatKit/BayesianNonparametrics StatKit/AsymptoticsAndDeltaMethod StatKit/ExtremeValueTheory StatKit/QueueingTheory StatKit/SpatialStatistics StatKit/StateSpaceAndKalman StatKit/ExperimentalDesign StatKit/SurveySampling StatKit/ReliabilityAndLifeTesting StatKit/SequentialAndSPRT StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -734,6 +734,16 @@ set -e
 NREL=$(grep -c ": error" "$TMP/relprobe.txt" || true)
 [ "$NREL" -ge 13 ] || { cat "$TMP/relprobe.txt"; die "ReliabilityAndLifeTestingWrongProbe: expected >=13 errors, got $NREL"; }
 echo "ReliabilityAndLifeTestingWrongProbe correctly rejected ($NREL errors, lean exit $RELE)"
+
+echo "== 11o. sequential-SPRT probe (Wald A = 19 / B = beta / A(0.01) = 100 / OC(1) = alpha / OC(-1) = 1 - beta / Bernoulli slope 3/4 / Gaussian KL 1 / CUSUM without reset / SR R_4 = 3 / Kim-DeMets first increment alpha/4 / OBF(1/4) = C/2 / e-to-p(20) = 1/10 / Poisson slope < 2 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/SequentialAndSPRTWrongProbe.lean > "$TMP/sprtprobe.txt" 2>&1
+SPRTE=$?
+set -e
+[ "$SPRTE" -ne 0 ] || die "SequentialAndSPRTWrongProbe compiled"
+NSPRT=$(grep -c ": error" "$TMP/sprtprobe.txt" || true)
+[ "$NSPRT" -ge 13 ] || { cat "$TMP/sprtprobe.txt"; die "SequentialAndSPRTWrongProbe: expected >=13 errors, got $NSPRT"; }
+echo "SequentialAndSPRTWrongProbe correctly rejected ($NSPRT errors, lean exit $SPRTE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

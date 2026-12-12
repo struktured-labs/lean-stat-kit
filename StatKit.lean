@@ -72,3 +72,4 @@ import StatKit.StateSpaceAndKalman
 import StatKit.ExperimentalDesign
 import StatKit.SurveySampling
 import StatKit.ReliabilityAndLifeTesting
+import StatKit.SequentialAndSPRT
