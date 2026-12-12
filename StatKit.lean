@@ -68,3 +68,4 @@ import StatKit.AsymptoticsAndDeltaMethod
 import StatKit.ExtremeValueTheory
 import StatKit.QueueingTheory
 import StatKit.SpatialStatistics
+import StatKit.StateSpaceAndKalman
