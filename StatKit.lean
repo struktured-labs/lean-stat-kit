@@ -66,3 +66,4 @@ import StatKit.PointProcesses
 import StatKit.BayesianNonparametrics
 import StatKit.AsymptoticsAndDeltaMethod
 import StatKit.ExtremeValueTheory
+import StatKit.QueueingTheory
