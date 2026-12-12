@@ -64,3 +64,4 @@ import StatKit.CopulasAndDependence
 import StatKit.EmpiricalBayes
 import StatKit.PointProcesses
 import StatKit.BayesianNonparametrics
+import StatKit.AsymptoticsAndDeltaMethod
