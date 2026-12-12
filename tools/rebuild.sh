@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -544,6 +544,16 @@ set -e
 NGM=$(grep -c ": error" "$TMP/gmprobe.txt" || true)
 [ "$NGM" -ge 5 ] || { cat "$TMP/gmprobe.txt"; die "GraphicalModelsWrongProbe: expected >=5 errors, got $NGM"; }
 echo "GraphicalModelsWrongProbe correctly rejected ($NGM errors, lean exit $GME)"
+
+echo "== 10v. variational-inference probe (ELBO > log evidence / CUBO < log evidence / IWAE_2 < ELBO / mean-field entropy not additive / KL(q || posterior) < 0 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/VariationalInferenceWrongProbe.lean > "$TMP/viprobe.txt" 2>&1
+VIE=$?
+set -e
+[ "$VIE" -ne 0 ] || die "VariationalInferenceWrongProbe compiled"
+NVI=$(grep -c ": error" "$TMP/viprobe.txt" || true)
+[ "$NVI" -ge 5 ] || { cat "$TMP/viprobe.txt"; die "VariationalInferenceWrongProbe: expected >=5 errors, got $NVI"; }
+echo "VariationalInferenceWrongProbe correctly rejected ($NVI errors, lean exit $VIE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"

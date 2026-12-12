@@ -53,3 +53,4 @@ import StatKit.StatisticalLearning
 import StatKit.OnlineLearning
 import StatKit.ScoringRules
 import StatKit.GraphicalModels
+import StatKit.VariationalInference
