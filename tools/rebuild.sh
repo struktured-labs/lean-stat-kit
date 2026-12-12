@@ -14,7 +14,7 @@ mkdir -p logs; exec > >(tee "$LOG") 2>&1
 die() { echo "REBUILD FAIL: $*"; exit 1; }
 T0=$(date +%s)
 MODULES=(StatKit/Csv StatKit/Descriptive StatKit/Gaussian StatKit/DistFree StatKit/Split StatKit/Bridge
-  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit/PCAAndLowRank StatKit/HighDimStats StatKit/NonparametricEstimation StatKit/RandomMatrix StatKit/ConvexOptimization StatKit/RobustStatistics StatKit/CopulasAndDependence StatKit/EmpiricalBayes StatKit/PointProcesses StatKit/BayesianNonparametrics StatKit/AsymptoticsAndDeltaMethod StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
+  StatKit/Permutation StatKit/PermValidity StatKit/BetaBernoulli StatKit/GammaPoisson StatKit/NormalNormal StatKit/NormalInvGamma StatKit/DirichletMultinomial StatKit/MCUncertainty StatKit/MCResampling StatKit/FPPValue StatKit/MultipleTesting StatKit/EValues StatKit/ImportanceSampling StatKit/ConfidenceIntervals StatKit/DecisionTheory StatKit/ConformalPrediction StatKit/LinearRegression StatKit/CramerRao StatKit/CausalInference StatKit/HypothesisTesting StatKit/KalmanFilter StatKit/Concentration StatKit/FinancialStats StatKit/Sufficiency StatKit/InformationTheory StatKit/MCMC StatKit/EMAlgorithm StatKit/Bandits StatKit/EmpiricalCDF StatKit/Bootstrap StatKit/SurvivalAnalysis StatKit/ExponentialFamilies StatKit/Shrinkage StatKit/ExtremeValues StatKit/Martingales StatKit/RankTests StatKit/ANOVA StatKit/ContingencyTables StatKit/TimeSeries StatKit/StochasticApproximation StatKit/KernelMethods StatKit/OptimalTransport StatKit/DifferentialPrivacy StatKit/SequentialTesting StatKit/StatisticalLearning StatKit/OnlineLearning StatKit/ScoringRules StatKit/GraphicalModels StatKit/VariationalInference StatKit/PCAAndLowRank StatKit/HighDimStats StatKit/NonparametricEstimation StatKit/RandomMatrix StatKit/ConvexOptimization StatKit/RobustStatistics StatKit/CopulasAndDependence StatKit/EmpiricalBayes StatKit/PointProcesses StatKit/BayesianNonparametrics StatKit/AsymptoticsAndDeltaMethod StatKit/ExtremeValueTheory StatKit Examples/Synthetic/Data Examples/Synthetic/Claims Examples/Synthetic/Permutation
   Examples/Btc/Data Examples/Btc/Clustering Examples/Btc/OutOfSample Examples/Btc/Permutation Examples)
 
 echo "== 1. pins"
@@ -664,6 +664,16 @@ set -e
 NASYM=$(grep -c ": error" "$TMP/asymprobe.txt" || true)
 [ "$NASYM" -ge 5 ] || { cat "$TMP/asymprobe.txt"; die "AsymptoticsAndDeltaMethodWrongProbe: expected >=5 errors, got $NASYM"; }
 echo "AsymptoticsAndDeltaMethodWrongProbe correctly rejected ($NASYM errors, lean exit $ASYME)"
+
+echo "== 11h. extreme-value-theory probe (Gumbel max-stability exp(-1) / GEV quantile 3 at exp(-1/4) / GPD mean 2 / GPD var 9 / MEF slope 1/3 / memoryless GPD excess scale 2 / ES = VaR = 18 / ES over VaR limit 3/2 / Hill scale equivariance / cluster size 3/4 must NOT compile)"
+set +e
+nice -n 10 "$L" -j1 tools/probe/ExtremeValueTheoryWrongProbe.lean > "$TMP/evthprobe.txt" 2>&1
+EVTHE=$?
+set -e
+[ "$EVTHE" -ne 0 ] || die "ExtremeValueTheoryWrongProbe compiled"
+NEVTH=$(grep -c ": error" "$TMP/evthprobe.txt" || true)
+[ "$NEVTH" -ge 5 ] || { cat "$TMP/evthprobe.txt"; die "ExtremeValueTheoryWrongProbe: expected >=5 errors, got $NEVTH"; }
+echo "ExtremeValueTheoryWrongProbe correctly rejected ($NEVTH errors, lean exit $EVTHE)"
 
 if [ "${LAKE_BUILD:-0}" = 1 ]; then
   echo "== 10. lake build (package)"
