@@ -61,3 +61,4 @@ import StatKit.RandomMatrix
 import StatKit.ConvexOptimization
 import StatKit.RobustStatistics
 import StatKit.CopulasAndDependence
+import StatKit.EmpiricalBayes
